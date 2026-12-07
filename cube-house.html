@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>逃出升天 - 立方体房屋视角验证</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #0a1113;
+      color: #e7eceb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 42%, #18292a, #0a1113 68%);
+    }
+
+    main {
+      width: min(980px, 100%);
+      margin: 0 auto;
+      padding: 38px 28px 30px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #91aaa5;
+      font-size: 12px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 560;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: #a4b3b0;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .stage {
+      overflow: hidden;
+      border: 1px solid #2c4140;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #101b1d, #0b1214 70%);
+      box-shadow: 0 24px 70px #0008;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 18px;
+      border-bottom: 1px solid #2c4140;
+    }
+
+    .movement-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 18px;
+      border-bottom: 1px solid #2c4140;
+    }
+
+    .direction-pad {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .move-button {
+      min-width: 64px;
+      min-height: 48px;
+      padding: 7px 10px;
+      color: #dcebe3;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .move-button:active {
+      background: #35504b;
+    }
+
+    .player-status {
+      margin: 0;
+      color: #aab9b2;
+      font-size: 13px;
+    }
+
+    button {
+      min-height: 42px;
+      padding: 9px 15px;
+      border: 1px solid #526965;
+      border-radius: 8px;
+      color: #edf3ee;
+      background: #1b2b2b;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #263a38;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #e6ca82;
+      outline-offset: 2px;
+    }
+
+    #front-toggle[aria-pressed="true"] {
+      border-color: #d28468;
+    }
+
+    #top-toggle[aria-pressed="true"] {
+      border-color: #68b7c1;
+    }
+
+    .status {
+      margin-left: auto;
+      color: #aab9b2;
+      font-size: 13px;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      padding: 15px 20px;
+      border-top: 1px solid #2c4140;
+      color: #b7c4be;
+      font-size: 13px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 15px;
+      height: 15px;
+      border: 1px solid #ffffff55;
+      border-radius: 3px;
+    }
+
+    .note {
+      margin: 16px 2px 0;
+      color: #82938f;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .asset-credit {
+      margin: 8px 2px 0;
+      color: #82938f;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .asset-credit a {
+      color: #a8d7c6;
+      text-underline-offset: 3px;
+    }
+
+    @media (max-width: 640px) {
+      main {
+        padding: 26px 14px 22px;
+      }
+
+      .status {
+        flex-basis: 100%;
+        margin-left: 0;
+      }
+
+      .player-status {
+        flex-basis: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Escape to the Surface · Camera study 02</p>
+      <h1>南向房屋视角：1×1×2（X×Y×Z）</h1>
+      <p class="subtitle">上北下南，左西右东。+X 向东、+Y 向上（天上）、+Z 向里（北）。视角从南侧以 45° 斜俯视；Z 向深度为 X 向宽度和 Y 向高度的两倍。地板中央放置了一个同为 1×1×2 比例、缩放 30% 的小房子。按住方向按钮或键盘方向键可平滑移动小人；进入房子后正面隐藏、顶面半透明，离开后恢复。表面按钮仍可手动切换不透明度。</p>
+    </header>
+
+    <section class="stage" aria-label="1×1×2长方体房屋视角示意">
+      <div class="controls">
+        <button id="front-toggle" type="button" aria-pressed="true">正面：不透明</button>
+        <button id="top-toggle" type="button" aria-pressed="true">顶面：不透明</button>
+        <span class="status" id="view-status" aria-live="polite">正面和顶面不透明；地板被遮住</span>
+      </div>
+      <div class="movement-controls">
+        <div class="direction-pad" role="group" aria-label="移动小人">
+          <button class="move-button" type="button" data-direction="north" aria-label="向北移动">↑ 北</button>
+          <button class="move-button" type="button" data-direction="south" aria-label="向南移动">↓ 南</button>
+          <button class="move-button" type="button" data-direction="west" aria-label="向西移动">← 西</button>
+          <button class="move-button" type="button" data-direction="east" aria-label="向东移动">→ 东</button>
+        </div>
+        <p class="player-status" id="player-status" aria-live="polite">小人位于房子南侧外；按住方向按钮或方向键移动</p>
+      </div>
+
+      <svg viewBox="0 0 900 560" role="img" aria-labelledby="house-title house-desc">
+        <title id="house-title">从南侧斜俯视的1乘1乘2房屋</title>
+        <desc id="house-desc">外层房屋尺寸按X、Y、Z顺序为1乘1乘2，正面朝南；地板中心有一个同比例缩放百分之三十的小房子。小人初始在房子南侧，可按住屏幕方向按钮或键盘方向键平滑移动；进入房子后正面隐藏，顶面半透明。</desc>
+        <defs>
+          <radialGradient id="scene-light" cx="48%" cy="42%" r="65%">
+            <stop offset="0" stop-color="#203536" stop-opacity=".7"/>
+            <stop offset="1" stop-color="#0b1214" stop-opacity="0"/>
+          </radialGradient>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M40 0H0V40" fill="none" stroke="#304343" stroke-width="1" opacity=".45"/>
+          </pattern>
+          <pattern id="wood-wall-texture" width="140" height="140" patternUnits="userSpaceOnUse">
+            <image href="assets/brown_planks_04_diff_1k.jpg" x="0" y="0" width="140" height="140"/>
+          </pattern>
+          <pattern id="roof-texture" width="140" height="140" patternUnits="userSpaceOnUse">
+            <image href="assets/roof_07_diff_1k.jpg" x="0" y="0" width="140" height="140"/>
+          </pattern>
+          <pattern id="floor-texture" width="280" height="280" patternUnits="userSpaceOnUse">
+            <image href="assets/wood_floor_diff_1k.jpg" x="0" y="0" width="280" height="280"/>
+          </pattern>
+        </defs>
+
+        <rect width="900" height="560" fill="#0b1214"/>
+        <rect width="900" height="560" fill="url(#scene-light)"/>
+        <rect x="130" y="45" width="640" height="440" fill="url(#grid)" opacity=".55"/>
+
+        <g font-family="Segoe UI, Microsoft YaHei, sans-serif">
+          <text x="450" y="29" text-anchor="middle" fill="#a9bbb3" font-size="13" letter-spacing="2">Z 深度 = 2 · X 宽度 = Y 高度 = 1</text>
+          <text x="450" y="47" text-anchor="middle" fill="#d9f0ed" font-size="12">北 · Z+</text>
+          <text x="450" y="491" text-anchor="middle" fill="#718780" font-size="12">南 · 观察者</text>
+          <text x="292" y="402" text-anchor="end" fill="#f3ddd3" font-size="11">西</text>
+          <text x="608" y="402" fill="#f3ddd3" font-size="11">东</text>
+        </g>
+
+        <g aria-label="屋内地板">
+          <rect x="310" y="190" width="280" height="280" fill="#9a9252" stroke="#d4cb7c" stroke-width="2"/>
+          <rect x="310" y="190" width="280" height="280" fill="url(#floor-texture)" opacity=".92"/>
+        </g>
+
+        <g aria-label="地板中央缩放30%的1乘1乘2小房子">
+          <rect x="408" y="288" width="84" height="84" fill="#d2bd67" stroke="#f0dd91" stroke-width="1.5"/>
+          <rect x="408" y="330" width="84" height="42" fill="#bb647c" stroke="#e59ab0" stroke-width="1.5"/>
+          <rect x="408" y="246" width="84" height="84" fill="#587eaa" stroke="#9fc6e5" stroke-width="1.5"/>
+          <text x="450" y="290" text-anchor="middle" fill="#e8f0fa" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11">内屋 ×0.3</text>
+        </g>
+
+        <g id="front-face" aria-label="朝南的正面墙">
+          <rect x="310" y="330" width="280" height="140" fill="#76503a" stroke="#d7a66f" stroke-width="3"/>
+          <rect x="310" y="330" width="280" height="140" fill="url(#wood-wall-texture)" opacity=".92"/>
+          <g aria-label="正面窗户">
+            <rect x="338" y="352" width="48" height="42" rx="2" fill="#e0bd82" stroke="#593d2e" stroke-width="4"/>
+            <rect x="344" y="358" width="36" height="30" fill="#82b3b0"/>
+            <path d="M362 358V388M344 373H380" stroke="#e7d2a9" stroke-width="3"/>
+            <rect x="514" y="352" width="48" height="42" rx="2" fill="#e0bd82" stroke="#593d2e" stroke-width="4"/>
+            <rect x="520" y="358" width="36" height="30" fill="#82b3b0"/>
+            <path d="M538 358V388M520 373H556" stroke="#e7d2a9" stroke-width="3"/>
+          </g>
+          <g aria-label="木门">
+            <rect x="424" y="382" width="52" height="88" rx="2" fill="#543629" stroke="#d6ad77" stroke-width="3"/>
+            <rect x="431" y="390" width="38" height="30" fill="#704a34" stroke="#ad8055" stroke-width="2"/>
+            <rect x="431" y="427" width="38" height="35" fill="#704a34" stroke="#ad8055" stroke-width="2"/>
+            <circle cx="465" cy="429" r="2.5" fill="#e9c476"/>
+          </g>
+        </g>
+
+        <g id="top-face" aria-label="房屋顶面">
+          <rect x="310" y="50" width="280" height="280" fill="#75443b" stroke="#d69a72" stroke-width="3"/>
+          <rect x="310" y="50" width="280" height="280" fill="url(#roof-texture)" opacity=".96"/>
+          <rect x="310" y="318" width="280" height="12" fill="#55382f" opacity=".82"/>
+          <g aria-label="屋顶烟囱">
+            <rect x="511" y="77" width="44" height="54" fill="#4a332d" opacity=".55"/>
+            <rect x="505" y="70" width="44" height="54" fill="#9b5744" stroke="#edb88b" stroke-width="2"/>
+            <rect x="500" y="66" width="54" height="10" fill="#6b4035" stroke="#edb88b" stroke-width="2"/>
+          </g>
+        </g>
+
+        <g id="player" transform="translate(450 518)" aria-label="小人">
+          <ellipse cx="0" cy="-1" rx="9" ry="3" fill="#061012" opacity=".65"/>
+          <path d="M-5 -14L-7 -4M5 -14L7 -4" fill="none" stroke="#f0c879" stroke-width="3" stroke-linecap="round"/>
+          <path d="M0 -23V-13M-7 -19L7 -19" fill="none" stroke="#f0c879" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="0" cy="-29" r="6" fill="#f3d9aa" stroke="#6a483d" stroke-width="1.5"/>
+        </g>
+
+        <g transform="translate(685 185)" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+          <rect width="150" height="164" rx="12" fill="#101a1b" stroke="#354747"/>
+          <text x="75" y="25" text-anchor="middle" fill="#b9c9c1" font-size="12">观察方向</text>
+          <path d="M75 48V116" stroke="#d1dfd5" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="75" y="142" text-anchor="middle" fill="#92a69d" font-size="11">由南向北看</text>
+        </g>
+
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+            <path d="M0 0L8 4L0 8Z" fill="#d1dfd5"/>
+          </marker>
+        </defs>
+      </svg>
+
+      <div class="legend" aria-label="材质说明">
+        <span class="legend-item"><span class="swatch" style="background:#76503a"></span>木板外墙</span>
+        <span class="legend-item"><span class="swatch" style="background:#8c6250"></span>瓦片屋顶</span>
+        <span class="legend-item"><span class="swatch" style="background:#9a7850"></span>木地板</span>
+        <span class="legend-item"><span class="swatch" style="background:#bb647c"></span>内屋正面</span>
+        <span class="legend-item"><span class="swatch" style="background:#587eaa"></span>内屋顶面（缩放 30%）</span>
+        <span class="legend-item"><span class="swatch" style="background:#d2bd67"></span>内屋地板</span>
+      </div>
+    </section>
+
+    <p class="note">这是轴向对齐的正交示意：尺寸顺序为 X×Y×Z = 1×1×2，所以顶面和地板的投影深度是正面高度的两倍。观察者位于南侧，正常状态下只呈现南侧正面和顶面，东西侧面不显示。进入房屋范围时正面不透明度设为 0、顶面设为 0.2；离开后恢复不透明。表面按钮可独立手动切换至 0.2。按标准叉乘定义，当前 +X、+Y、+Z 的轴序属于左手系。</p>
+    <p class="asset-credit">贴图来源（均为 CC0）：<a href="https://polyhaven.com/a/roof_07" target="_blank" rel="noopener noreferrer">Roof 07</a>、<a href="https://polyhaven.com/a/brown_planks_04" target="_blank" rel="noopener noreferrer">Brown Planks 04</a>、<a href="https://polyhaven.com/a/wood_floor" target="_blank" rel="noopener noreferrer">Wood Floor</a> · Poly Haven</p>
+  </main>
+
+  <script>
+    const frontButton = document.querySelector("#front-toggle");
+    const topButton = document.querySelector("#top-toggle");
+    const frontFace = document.querySelector("#front-face");
+    const topFace = document.querySelector("#top-face");
+    const status = document.querySelector("#view-status");
+    const player = document.querySelector("#player");
+    const playerStatus = document.querySelector("#player-status");
+    const movementButtons = document.querySelectorAll(".move-button");
+    let playerX = 450;
+    let playerZ = 518;
+    let playerIsInside = false;
+    let frontOpacity = 1;
+    let topOpacity = 1;
+    const activeDirections = new Map();
+    const directionVectors = {
+      north: { dx: 0, dz: 1 },
+      south: { dx: 0, dz: -1 },
+      west: { dx: -1, dz: 0 },
+      east: { dx: 1, dz: 0 }
+    };
+    const keyboardDirections = {
+      ArrowUp: "north",
+      ArrowDown: "south",
+      ArrowLeft: "west",
+      ArrowRight: "east"
+    };
+    const moveSpeed = 150;
+    let animationFrame = null;
+    let lastFrameTime = null;
+
+    function updateView() {
+      frontFace.style.opacity = String(frontOpacity);
+      topFace.style.opacity = String(topOpacity);
+      frontButton.setAttribute("aria-pressed", String(frontOpacity === 1));
+      topButton.setAttribute("aria-pressed", String(topOpacity === 1));
+      frontButton.textContent = `正面：${frontOpacity === 0 ? "隐藏（0）" : frontOpacity === 1 ? "不透明" : "半透明（0.2）"}`;
+      topButton.textContent = `顶面：${topOpacity === 1 ? "不透明" : "半透明（0.2）"}`;
+
+      const frontState = frontOpacity === 0 ? "正面隐藏（0）" : frontOpacity === 1 ? "正面不透明" : "正面半透明（0.2）";
+      const topState = topOpacity === 1 ? "顶面不透明" : "顶面半透明（0.2）";
+      status.textContent = `${frontState}；${topState}；地板${frontOpacity === 1 && topOpacity === 1 ? "被遮住" : "透出"}`;
+    }
+
+    function updatePlayerPosition(dx, dz, elapsedSeconds) {
+      const length = Math.hypot(dx, dz);
+      if (length > 0) {
+        playerX = Math.max(338, Math.min(562, playerX + (dx / length) * moveSpeed * elapsedSeconds));
+        playerZ = Math.max(218, Math.min(518, playerZ - (dz / length) * moveSpeed * elapsedSeconds));
+      }
+      player.setAttribute("transform", `translate(${playerX} ${playerZ})`);
+
+      const isInside = playerX >= 310 && playerX <= 590 && playerZ >= 190 && playerZ < 470;
+      if (isInside !== playerIsInside) {
+        playerIsInside = isInside;
+        frontOpacity = isInside ? 0 : 1;
+        topOpacity = isInside ? 0.2 : 1;
+        updateView();
+        playerStatus.textContent = playerIsInside
+          ? "小人已进入房子：正面隐藏（0），顶面半透明（0.2）"
+          : "小人位于房子南侧外；按住方向按钮或方向键移动";
+      }
+    }
+
+    function animateMovement(timestamp) {
+      if (lastFrameTime === null) {
+        lastFrameTime = timestamp;
+      }
+
+      const elapsedSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = timestamp;
+
+      let dx = 0;
+      let dz = 0;
+      for (const direction of activeDirections.values()) {
+        dx += directionVectors[direction].dx;
+        dz += directionVectors[direction].dz;
+      }
+      updatePlayerPosition(dx, dz, elapsedSeconds);
+
+      if (activeDirections.size > 0) {
+        animationFrame = requestAnimationFrame(animateMovement);
+      } else {
+        animationFrame = null;
+        lastFrameTime = null;
+      }
+    }
+
+    function startMovement(source, direction) {
+      activeDirections.set(source, direction);
+      if (animationFrame === null) {
+        animationFrame = requestAnimationFrame(animateMovement);
+      }
+    }
+
+    function stopMovement(source) {
+      activeDirections.delete(source);
+    }
+
+    movementButtons.forEach((button) => {
+      const direction = button.dataset.direction;
+
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        startMovement(`pointer-${event.pointerId}`, direction);
+      });
+
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button.addEventListener(eventName, (event) => {
+          stopMovement(`pointer-${event.pointerId}`);
+        });
+      }
+
+      button.addEventListener("click", (event) => {
+        if (event.detail !== 0) {
+          return;
+        }
+
+        const source = `button-activation-${direction}`;
+        startMovement(source, direction);
+        window.setTimeout(() => stopMovement(source), 180);
+      });
+    });
+
+    window.addEventListener("keydown", (event) => {
+      const direction = keyboardDirections[event.key];
+      if (!direction) {
+        return;
+      }
+
+      event.preventDefault();
+      startMovement(`keyboard-${event.key}`, direction);
+    });
+
+    window.addEventListener("keyup", (event) => {
+      if (keyboardDirections[event.key]) {
+        stopMovement(`keyboard-${event.key}`);
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      activeDirections.clear();
+    });
+
+    frontButton.addEventListener("click", () => {
+      frontOpacity = frontOpacity === 1 ? 0.2 : 1;
+      updateView();
+    });
+
+    topButton.addEventListener("click", () => {
+      topOpacity = topOpacity === 1 ? 0.2 : 1;
+      updateView();
+    });
+  </script>
+</body>
+</html>

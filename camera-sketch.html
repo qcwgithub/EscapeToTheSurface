@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>逃出升天 - 45°俯角镜头草图</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #080e10;
+      color: #e7eceb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% 42%, #142222 0, #0b1315 48%, #080e10 100%);
+    }
+
+    main {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 38px 28px 30px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #91aaa5;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 560;
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: #a4b3b0;
+      font-size: 14px;
+    }
+
+    .reference-link {
+      display: inline-block;
+      margin-top: 12px;
+      color: #a8d7c6;
+      font-size: 13px;
+      text-decoration-color: #547a69;
+      text-underline-offset: 3px;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 9px 12px;
+      border: 1px solid #536a62;
+      border-radius: 999px;
+      color: #c3ded0;
+      background: #14221e;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .stage {
+      overflow: hidden;
+      border: 1px solid #263638;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #0e1719, #0a1113 68%);
+      box-shadow: 0 24px 70px #0008;
+    }
+
+    .stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .caption {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+      padding: 16px 20px;
+      border-top: 1px solid #263638;
+      color: #9daea9;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .caption strong {
+      color: #d3e2dc;
+      font-weight: 550;
+    }
+
+    .note {
+      margin: 16px 2px 0;
+      color: #82938f;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 640px) {
+      main {
+        padding: 26px 14px 22px;
+      }
+
+      header {
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .caption {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Escape to the Surface · Camera study 01</p>
+        <h1>向下 45° 的地下格子</h1>
+        <p class="subtitle">先看清镜头方向，再确认格子在画面中的形状</p>
+        <a class="reference-link" href="https://www.rpgfan.com/gallery/crosscode-screenshots/" target="_blank" rel="noopener noreferrer">查看 CrossCode 截图参考（RPGFan）↗</a>
+      </div>
+      <div class="badge">45° 俯角 · 等尺寸 · 草图未定稿</div>
+    </header>
+
+    <section class="stage" aria-label="45度俯角镜头草图">
+      <svg viewBox="0 0 1000 570" role="img" aria-labelledby="scene-title scene-desc">
+        <title id="scene-title">45度向下看的地下格子示意</title>
+        <desc id="scene-desc">参考CrossCode的2D斜俯视表达：地面网格保持横平竖直，墙面表现空间高度。玩家所在格的前墙透明，可看到空的内部墙面和地板。</desc>
+        <defs>
+          <radialGradient id="cave-glow" cx="48%" cy="47%" r="62%">
+            <stop offset="0" stop-color="#1b302c" stop-opacity=".5"/>
+            <stop offset="1" stop-color="#0b1214" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="lit-face" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#9bd1a2"/>
+            <stop offset="1" stop-color="#47745d"/>
+          </linearGradient>
+          <filter id="cell-glow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="13" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <pattern id="grain" width="54" height="54" patternUnits="userSpaceOnUse">
+            <circle cx="7" cy="12" r="1" fill="#71817b" opacity=".16"/>
+            <circle cx="37" cy="42" r="1.2" fill="#71817b" opacity=".12"/>
+            <path d="M20 5l5 2M42 20l4-1" stroke="#71817b" stroke-width="1" opacity=".1"/>
+          </pattern>
+        </defs>
+
+        <rect width="1000" height="570" fill="#0b1214"/>
+        <rect width="1000" height="570" fill="url(#cave-glow)"/>
+        <rect width="1000" height="570" fill="url(#grain)" opacity=".55"/>
+
+        <g fill="#8fa39d" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+          <text x="90" y="104" font-size="12" letter-spacing="2">地下空间 · 2D式斜俯视</text>
+          <text x="176" y="173" font-size="12" text-anchor="end" fill="#657773">远</text>
+          <text x="176" y="451" font-size="12" text-anchor="end" fill="#657773">近</text>
+        </g>
+
+        <g opacity=".55" stroke="#243334" stroke-width="1">
+          <path d="M194 198H676M194 270H676M194 342H676M194 414H676"/>
+          <path d="M218 162V450M362 162V450M506 162V450M650 162V450"/>
+        </g>
+
+        <g aria-label="暗格">
+          <g transform="translate(218 162)">
+            <rect width="144" height="72" fill="#26383a" stroke="#51645e"/>
+            <path d="M12 30h18M12 36h9" stroke="#263635"/>
+          </g>
+          <g transform="translate(362 162)">
+            <rect width="144" height="72" fill="#30403a" stroke="#58695e"/>
+            <path d="M94 41l12-5 8 4-11 5z" fill="#263533" opacity=".6"/>
+          </g>
+          <g transform="translate(506 162)">
+            <rect width="144" height="72" fill="#303c43" stroke="#5b6b70"/>
+            <path d="M23 51l15-3 8 3-17 4z" fill="#263533" opacity=".6"/>
+          </g>
+          <g transform="translate(218 234)">
+            <rect width="144" height="72" fill="#35443b" stroke="#63745f"/>
+          </g>
+          <g transform="translate(506 234)">
+            <rect width="144" height="72" fill="#343f43" stroke="#5e6d70"/>
+          </g>
+          <g transform="translate(218 306)">
+            <rect width="144" height="72" fill="#3c4239" stroke="#6b705c"/>
+            <path d="M65 49l14-4 9 3-13 5z" fill="#263533" opacity=".55"/>
+          </g>
+          <g transform="translate(362 306)">
+            <rect width="144" height="72" fill="#354344" stroke="#62716c"/>
+          </g>
+          <g transform="translate(506 306)">
+            <rect width="144" height="72" fill="#3c403e" stroke="#6c7069"/>
+          </g>
+        </g>
+
+        <g aria-label="保持水平垂直的墙体高度面">
+          <path d="M218 146H650V162H218Z" fill="#708879" stroke="#9eae91"/>
+          <path d="M650 146H666V378H650Z" fill="#263b3b" stroke="#637c71"/>
+        </g>
+
+        <g transform="translate(362 234)" aria-label="玩家所在格，面向玩家的墙为透明">
+          <rect x="-7" y="-7" width="158" height="86" rx="8" fill="#78bc8d" opacity=".22" filter="url(#cell-glow)"/>
+          <rect width="144" height="72" fill="#796f53" stroke="#d3dba7"/>
+          <rect x="16" y="0" width="112" height="48" fill="#536b68"/>
+          <rect x="0" y="0" width="16" height="72" fill="#435b59"/>
+          <rect x="128" y="0" width="16" height="72" fill="#344c4c"/>
+          <rect x="16" y="48" width="112" height="24" fill="#8c895f"/>
+          <rect width="144" height="72" fill="#d2f3d9" fill-opacity=".035"/>
+        </g>
+
+        <g fill="#cadbd1" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12">
+          <text x="434" y="327" text-anchor="middle">玩家所在格</text>
+          <text x="434" y="469" text-anchor="middle" fill="#6e817b">格子紧密相连 · 顶面和外侧显示深度</text>
+        </g>
+
+        <g transform="translate(710 70)" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+          <rect width="236" height="185" rx="12" fill="#101a1b" stroke="#354747"/>
+          <text x="18" y="27" fill="#b9c9c1" font-size="12" letter-spacing="1">镜头侧视关系</text>
+          <path d="M31 137H197" stroke="#465b55" stroke-width="2"/>
+          <path d="M52 72L117 137" stroke="#a9d8b3" stroke-width="3"/>
+          <circle cx="52" cy="72" r="7" fill="#d2e8d0"/>
+          <circle cx="117" cy="137" r="5" fill="#82c494"/>
+          <path d="M93 72H117V96" fill="none" stroke="#71857d" stroke-dasharray="3 4"/>
+          <path d="M103 72A51 51 0 0 1 88 108" fill="none" stroke="#d6b66f" stroke-width="2"/>
+          <text x="106" y="98" fill="#e2c47c" font-size="14">45°</text>
+          <text x="34" y="59" fill="#aebdb6" font-size="11">相机</text>
+          <text x="127" y="157" fill="#aebdb6" font-size="11">目标格</text>
+          <text x="18" y="174" fill="#71837d" font-size="10">斜俯视感用墙高表达，不旋斜网格</text>
+        </g>
+
+        <g transform="translate(710 286)" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+          <rect width="236" height="164" rx="12" fill="#101a1b" stroke="#354747"/>
+          <text x="18" y="27" fill="#b9c9c1" font-size="12" letter-spacing="1">画面规则</text>
+          <circle cx="23" cy="55" r="3" fill="#9bd1a2"/>
+          <text x="36" y="59" fill="#9eafa8" font-size="12">只照亮玩家当前格</text>
+          <circle cx="23" cy="83" r="3" fill="#62726d"/>
+          <text x="36" y="87" fill="#9eafa8" font-size="12">其他格保持暗部轮廓</text>
+          <circle cx="23" cy="111" r="3" fill="#62726d"/>
+          <text x="36" y="115" fill="#9eafa8" font-size="12">正交：格子不随距离变小</text>
+          <circle cx="23" cy="139" r="3" fill="#62726d"/>
+          <text x="36" y="143" fill="#9eafa8" font-size="12">亮格前墙透明：可见内墙和地板</text>
+        </g>
+      </svg>
+      <div class="caption">
+        <span><strong>镜头感：</strong>参考 CrossCode 式 2D 斜俯视</span>
+        <span><strong>网格：</strong>横平竖直，不旋斜、不近大远小</span>
+        <span><strong>当前格：</strong>透明前墙，可看到内部墙壁和地板</span>
+      </div>
+    </section>
+
+    <p class="note">
+      参考 CrossCode 的 2D 斜俯视观感：地面网格横平竖直，空间高度用墙面表达，而不是把格子旋成菱形。玩家所在格的前墙透明，可看到空的后墙、两侧内墙和地板；不做近大远小，也不放置额外物件。
+    </p>
+  </main>
+</body>
+</html>
