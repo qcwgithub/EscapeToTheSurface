@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "启动矿道追逃 Demo",
+      "type": "pwa-msedge",
+      "request": "launch",
+      "url": "http://127.0.0.1:5173/mine-escape.html",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Start Vite dev server"
+    }
+  ]
+}

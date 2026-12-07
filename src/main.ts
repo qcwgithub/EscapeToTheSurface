@@ -1,13 +1,23 @@
 import * as THREE from 'three';
-import '../assets/mine-textures.js';
-import '../config/floor1.js';
-import '../config/wall1.js';
-import '../config/player1.js';
-import '../config/guard1.js';
-import '../config/crate1.js';
-import '../config/house1.js';
-import '../config/map1.js';
-import type { GuardPrefab, Point, WallSegment } from './world-types';
+import textureMap from '../assets/mine-textures.json';
+import floorPrefab from '../config/floor1.json';
+import wallPrefab from '../config/wall1.json';
+import playerPrefab from '../config/player1.json';
+import guardPrefab from '../config/guard1.json';
+import cratePrefab from '../config/crate1.json';
+import housePrefab from '../config/house1.json';
+import mapConfig from '../config/map1.json';
+import type {
+  CratePrefab,
+  FloorPrefab,
+  GuardPrefab,
+  HousePrefab,
+  MapConfig,
+  PlayerPrefab,
+  Point,
+  WallPrefab,
+  WallSegment
+} from './world-types';
 type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search' | 'idle';
 (() => {
   function requireElement<T extends HTMLElement>(selector: string): T {
@@ -28,19 +38,26 @@ type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search' | 'idle
   const validPoint = (p: Point | null | undefined): p is Point =>
     !!p && Number.isFinite(p.x) && Number.isFinite(p.z);
   const positive = (n: number): boolean => Number.isFinite(n) && n > 0;
-  const map = window.MINE_MAP;
-  const guardPrefabs: Record<string, GuardPrefab> = { guard1: window.MINE_GUARD_PREFAB };
+  const map = mapConfig as MapConfig;
+  const guardPrefabs: Record<string, GuardPrefab> = { guard1: guardPrefab };
   const guardName = map.patrol.guard;
   const selectedGuard = guardPrefabs[guardName];
   if (!selectedGuard) {
-    messageText.textContent = '未知的巡逻守卫配置：' + guardName + '。请检查 config/map1.js。';
+    messageText.textContent = '未知的巡逻守卫配置：' + guardName + '。请检查 config/map1.json。';
     restart.disabled = true;
     return;
   }
-  const prefabs = {
-    floor: window.MINE_FLOOR_PREFAB, wall: window.MINE_WALL_PREFAB,
-    player: window.MINE_PLAYER_PREFAB, guard: selectedGuard, crate: window.MINE_CRATE_PREFAB,
-    house: window.MINE_HOUSE_PREFAB
+  const prefabs: {
+    floor: FloorPrefab;
+    wall: WallPrefab;
+    player: PlayerPrefab;
+    guard: GuardPrefab;
+    crate: CratePrefab;
+    house: HousePrefab;
+  } = {
+    floor: floorPrefab, wall: wallPrefab,
+    player: playerPrefab, guard: selectedGuard, crate: cratePrefab,
+    house: housePrefab
   };
   const validConfig = prefabs && prefabs.floor && prefabs.wall && prefabs.player && prefabs.guard &&
     prefabs.crate && prefabs.house && map && positive(map.tileSize) &&
@@ -58,22 +75,21 @@ type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search' | 'idle
     positive(prefabs.guard.speed) && positive(prefabs.guard.sightDistance) &&
     Number.isFinite(prefabs.guard.memoryDuration) && prefabs.guard.memoryDuration >= 0 &&
     Number.isFinite(prefabs.guard.alertness) && prefabs.guard.alertness >= 0 && prefabs.guard.alertness <= 10 &&
-    [prefabs.guard.bodyColor, prefabs.guard.headColor].every(k =>
-      Number.isInteger(k) && k >= 0 && k <= 0xffffff) &&
+    [prefabs.guard.bodyColor, prefabs.guard.headColor].every(color => /^#[0-9a-f]{6}$/i.test(color)) &&
     [prefabs.house.width, prefabs.house.depth, prefabs.house.wallHeight, prefabs.house.roofHeight,
       prefabs.house.frontWidth, prefabs.house.roofOverhang, prefabs.house.roofRepeat].every(positive) &&
     prefabs.house.frontWidth <= prefabs.house.width &&
-    Number.isFinite(prefabs.house.wallColor) && Number.isFinite(prefabs.house.gableColor);
+    [prefabs.house.wallColor, prefabs.house.gableColor].every(color => /^#[0-9a-f]{6}$/i.test(color));
   if (!validConfig) {
     messageText.textContent = '地图或物件配置无效或加载失败，请检查 config 目录中的配置文件。';
     restart.disabled = true;
     return;
   }
-  const textures = window.MINE_TEXTURES;
+  const textures: Record<string, string> = { ...textureMap };
   const requiredTextures = [prefabs.floor.texture, prefabs.player.texture, prefabs.wall.texture,
     prefabs.crate.texture, prefabs.house.frontTexture, prefabs.house.roofTexture];
-  if (!textures || requiredTextures.some(name => typeof textures[name] !== 'string')) {
-    messageText.textContent = '本地贴图包加载失败或缺少配置中指定的贴图，请检查 assets/mine-textures.js 后刷新页面。';
+  if (requiredTextures.some(name => typeof textures[name] !== 'string')) {
+    messageText.textContent = '本地贴图包加载失败或缺少配置中指定的贴图，请检查 assets/mine-textures.json 后刷新页面。';
     restart.disabled = true;
     return;
   }
@@ -81,7 +97,7 @@ type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search' | 'idle
   requireElement<HTMLElement>('#wall-swatch').style.backgroundImage = `url("${textures[prefabs.wall.texture]}")`;
   requireElement<HTMLElement>('#crate-swatch').style.backgroundImage = `url("${textures[prefabs.crate.texture]}")`;
   requireElement<HTMLElement>('#house-swatch').style.backgroundImage = `url("${textures[prefabs.house.frontTexture]}")`;
-  requireElement<HTMLElement>('#guard-dot').style.backgroundColor = `#${prefabs.guard.bodyColor.toString(16).padStart(6, '0')}`;
+  requireElement<HTMLElement>('#guard-dot').style.backgroundColor = prefabs.guard.bodyColor;
 
   const rows = map.rows;
   const tile = map.tileSize;
@@ -238,7 +254,7 @@ type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search' | 'idle
   }
   houses.forEach(createHouse);
 
-  function character(color: number, headColor: number): THREE.Group {
+  function character(color: string, headColor: string): THREE.Group {
     const group = new THREE.Group();
     const bodyMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
     const headMaterial = new THREE.MeshStandardMaterial({ color: headColor });

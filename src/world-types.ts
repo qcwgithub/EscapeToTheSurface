@@ -19,8 +19,8 @@ export interface PlayerPrefab {
 }
 
 export interface GuardPrefab {
-  bodyColor: number;
-  headColor: number;
+  bodyColor: string;
+  headColor: string;
   speed: number;
   sightDistance: number;
   alertness: number;
@@ -42,8 +42,8 @@ export interface HousePrefab {
   frontWidth: number;
   roofOverhang: number;
   roofRepeat: number;
-  wallColor: number;
-  gableColor: number;
+  wallColor: string;
+  gableColor: string;
   frontTexture: string;
   roofTexture: string;
 }
