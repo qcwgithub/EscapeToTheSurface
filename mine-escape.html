@@ -13,6 +13,8 @@
     .intro, .help { color: #aab9ae; line-height: 1.7; font-size: 14px; }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 15px; background: #1d2925; border: 1px solid #405249; border-radius: 10px 10px 0 0; }
     .bar strong { color: #f4d293; font-variant-numeric: tabular-nums; }
+    .bar select { padding: 8px 10px; border: 1px solid #8da78f; border-radius: 6px; background: #16231d; color: white; font: inherit; }
+    .bar select:focus-visible { outline: 3px solid #f4d293; }
     .bar button { margin-left: auto; padding: 9px 16px; border: 1px solid #8da78f; border-radius: 6px; background: #34493b; color: white; font: inherit; cursor: pointer; }
     .bar button:hover { background: #48604d; }
     .bar button:focus-visible { outline: 3px solid #f4d293; }
@@ -49,12 +51,25 @@
     <span>剩余 <strong id="timer">02:00</strong></span>
     <span id="status" role="status">准备开始</span>
     <span>玩家坐标（米） <strong id="coordinates">加载中</strong></span>
-    <button id="restart" type="button">开始游戏</button>
+    <label for="level-select">关卡</label>
+    <select id="level-select" aria-label="选择关卡">
+      <option value="1">第 1 关</option>
+      <option value="2">第 2 关</option>
+      <option value="3">第 3 关</option>
+      <option value="4">第 4 关</option>
+      <option value="5">第 5 关</option>
+      <option value="6">第 6 关</option>
+      <option value="7">第 7 关</option>
+      <option value="8">第 8 关</option>
+      <option value="9">第 9 关</option>
+      <option value="10">第 10 关</option>
+    </select>
+    <button id="restart" type="button">开始第 1 关</button>
   </div>
   <div id="view">
     <div id="guard-marker" aria-hidden="true" hidden><span>守卫在遮挡后</span></div>
     <div id="guard-alert" aria-hidden="true" hidden><span class="icon-base">!</span><span class="icon-fill">!</span></div>
-    <div id="message"><p>按回车或点击“开始游戏”进入矿道<br>WASD 或方向键移动</p></div>
+    <div id="message"><p>选择关卡后按回车或点击按钮进入矿道<br>目前 10 个关卡使用相同地图<br>WASD 或方向键移动</p></div>
   </div>
   <div class="legend">
     <span><i class="swatch" id="floor-swatch"></i>石砖地面：可以走</span>
