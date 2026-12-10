@@ -32,49 +32,29 @@
   <h1>立体空间实验场</h1>
   <p>一个独立的灰盒原型：试试从桥下经过、沿楼梯爬上两层，以及进入房屋。</p>
   <p id="file-notice" role="alert" hidden>此页面通过本地服务运行。如果直接打开没有显示，请运行 npm run build，然后打开 <a href="./dist/spatial-demo-standalone.html">单文件版本</a>；也可运行 npm run dev 后通过本地网址打开。</p>
-  <div class="status">
+  <div class="status" id="status">
     <span>位置 <strong id="coordinates">加载中</strong></span>
     <span>所在层 <strong id="level">加载中</strong></span>
     <span>守卫视线 <strong id="sight">加载中</strong></span>
     <span>镜头遮挡 <strong id="occlusion">加载中</strong></span>
-    <span>电梯 <strong id="elevator-status">加载中</strong></span>
-    <span>轨道 <strong id="rail-status">加载中</strong></span>
   </div>
   <div id="view">
     <div id="guard-marker" hidden>守卫在镜头遮挡后</div>
   </div>
-  <div class="legend">
-    <span><i class="dot" style="background:#91b28a"></i>地面 · Y=0</span>
-    <span><i class="dot" style="background:#b88f66"></i>桥面 A · Y=3</span>
-    <span><i class="dot" style="background:#e5b866"></i>上层 B · Y=6</span>
-    <span><i class="dot" style="background:#7d9bb2"></i>六角台下层 · Y=1.5</span>
-    <span><i class="dot" style="background:#b7c9d4"></i>六角台上层 · Y=2.5</span>
-    <span><i class="dot" style="background:#718dc9"></i>电梯</span>
-    <span><i class="dot" style="background:#60b5aa"></i>轨道平台</span>
-    <span><i class="dot" style="background:#b96657"></i>静止守卫</span>
-    <span><i class="dot" style="background:#75c9e6"></i>玩家</span>
-  </div>
+  <div class="legend" id="legend"></div>
   <p>WASD / 方向键移动。电梯和空中轨道台自动往返，到站后停靠；可站上去随台子移动，也可在上面走动。电梯顶站连接轨道左站。</p>
-  <div class="controls">
+  <div class="controls" id="controls">
     <span>演示定位：</span>
-    <button type="button" data-position="start">楼梯起点</button>
-    <button type="button" data-position="ground">桥下地面</button>
-    <button type="button" data-position="bridge">桥面 A</button>
-    <button type="button" data-position="upper">上层 B</button>
-    <button type="button" data-position="hexStairs">六角台楼梯</button>
-    <button type="button" data-position="hex">六角台下层</button>
-    <button type="button" data-position="hexUpperStairs">六角台上层楼梯</button>
-    <button type="button" data-position="hexUpper">六角台上层</button>
-    <button type="button" data-position="elevator">电梯旁</button>
-    <button type="button" data-position="elevatorOn">电梯上</button>
-    <button type="button" data-position="railStart">轨道左站</button>
-    <button type="button" data-position="railOn">轨道台上</button>
-    <button type="button" data-position="house">屋内</button>
   </div>
   <p class="note">定位按钮仅用于快速观察。平台受墙或角色阻挡时停止，障碍离开后继续；未实现下落，不能走出没有落脚点的边缘。遮挡淡出不影响碰撞或视线；守卫仅作静止、全向视线测试。</p>
   <p id="error" role="alert" hidden></p>
 </main>
 <script>
+  window.addEventListener('error', event => {
+    const error = document.getElementById('error');
+    error.textContent = `实验场运行失败：${event.message}。请检查配置；单文件版本修改配置后需重新构建。`;
+    error.hidden = false;
+  });
   if (location.protocol === 'file:' && !document.documentElement.hasAttribute('data-standalone')) {
     document.getElementById('file-notice').hidden = false;
     if (location.pathname.toLowerCase().endsWith('/dist/spatial-demo.html')) {

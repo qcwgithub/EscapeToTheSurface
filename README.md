@@ -59,4 +59,18 @@
 
 墙、房顶和平台挡住玩家画面时会淡出，不改变碰撞或视线。静止守卫使用三维视线测试，地板和墙能挡住双方；它没有追逐、朝向判断或整个视野的黑色遮罩。这些都是实验规则，不代表最终空间设计。
 
-空间计算位于 [src/spatial-geometry.ts](./src/spatial-geometry.ts)，只使用 TypeScript 数据和数学运算，不依赖 Three.js 或浏览器；[src/spatial-demo-geometry.ts](./src/spatial-demo-geometry.ts) 提供实验地图和角色参数。当前模块支持轴对齐盒体、凸多边形棱柱、沿 X 轴上升或下降的斜坡，以及圆柱形角色的简化碰撞；移动平台目前只支持轴对齐盒体和单个乘客，多边形需要按顺时针或逆时针依次提供顶点，斜坡暂不支持多边形底面。遮挡淡出、自动往返和画面渲染仍在 Three.js 场景代码中。移植到 Cocos 时可复用空间计算，但需要对接坐标、输入和渲染，并按实际关卡扩展几何与碰撞规则。
+#### 实验场配置
+
+- [spatial-demo-map.json](./config/spatial-demo-map.json) 保存地图逻辑：场景几何、角色移动参数与守卫位置、移动平台的行程、房屋内部范围和演示定位点。几何数据同时用于碰撞、视线与生成画面；运行时移动平台会修改独立的场景实例，不会修改配置。
+- [spatial-demo-visual.json](./config/spatial-demo-visual.json) 保存灰盒外观：按 `kind` 指定物体颜色，以及灯光、背景、网格、相机、楼梯台阶密度、图例和显示文字等。修改这些外观不会改变碰撞或视线；`colors.player` 只控制图例颜色，玩家图像仍使用原有素材。
+- 两个 JSON 是源码配置，并非单文件页面的外部依赖。开发时运行 `npm run dev`，修改后由 Vite 更新页面；直接打开的版本会在 `npm run build` 时将配置内嵌到 `dist/spatial-demo-standalone.html`。修改 JSON 后需要重新构建、再打开或刷新该单文件，单独编辑旧 HTML 旁边的 JSON 不会生效。
+
+地图配置的坐标单位为米，X 向右、Y 向上，Z 使用 Three.js 场景坐标（画面顶部的 Z 显示为场景 Z 的相反数）：
+
+- `solids` 的每项有唯一 `id`、外观分类 `kind` 和是否可站立的 `walkable`。普通盒体使用 `min`、`max` 三维坐标；斜坡在盒体上增加 `ramp.heightAtMinX` 和 `heightAtMaxX`。楼梯的台阶只是外观，角色仍沿该斜坡平滑移动。
+- 凸多边形棱柱使用 `footprint` 的 X/Z 顶点和 `minY`、`maxY`；顶点按顺时针或逆时针沿轮廓排列，包围范围会从顶点自动计算。默认六角台的斜边按默认相机投影为 45°；修改顶点或相机后角度可能改变。斜坡暂不支持多边形底面。
+- `movement` 设置玩家碰撞半径、身高、最大台阶高度、移动边界、速度和视线高度；`guard` 设置静止守卫位置和视线高度。`presets` 定义定位按钮的名称及固定 `position`，也可用 `platform` 引用移动台以定位到其实时中心；`initialPreset` 必须引用固定定位点。
+- `movingPlatforms` 引用可站立的矩形盒体，`axis` 为 `x` 或 `y`；起点是该盒体的 `min` 在该轴上的值，`end` 是终点的绝对坐标（不是移动距离），`speed` 为米/秒，`wait` 为两端停靠秒数。外观配置的 `platformStatuses` 中依次填写起点、终点及去程、返程的显示文字。
+- `areas` 定义内部范围；外观配置的 `fadeAreas` 用区域和物体 ID 指定进入区域时需要淡出的物体。`levels` 依顺序匹配玩家所在的物体顶面，`legend` 可以引用物体显示其高度。更改布局时，需要同步检查楼梯与平台的连接、移动台的两端、定位点、区域、图例和显示文字；目前不会自动重新连接或校验路线。
+
+空间计算位于 [src/spatial-geometry.ts](./src/spatial-geometry.ts)，只使用 TypeScript 数据和数学运算，不依赖 Three.js 或浏览器；[src/spatial-demo-geometry.ts](./src/spatial-demo-geometry.ts) 把地图配置转换成独立的场景实例。当前模块支持轴对齐盒体、凸多边形棱柱、沿 X 轴上升或下降的斜坡，以及圆柱形角色的简化碰撞；移动平台目前只支持轴对齐盒体和单个乘客。遮挡淡出、自动往返和画面渲染仍在 Three.js 场景代码中。移植到 Cocos 时可复用 JSON 地图数据与空间计算，但需要对接配置加载、坐标、输入、移动平台往返和渲染，并按实际关卡扩展几何与碰撞规则。

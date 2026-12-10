@@ -1,99 +1,142 @@
-import type { MovementSettings, Position3, Solid } from './spatial-geometry';
-
-export type SolidKind = 'ground' | 'bridge' | 'upper' | 'hex' | 'hex-upper' |
-  'elevator' | 'rail' | 'dock' | 'stairs' | 'support' | 'wall' | 'roof';
+import mapData from '../config/spatial-demo-map.json' with { type: 'json' };
+import type { MovementSettings, PointXZ, Position3, Solid } from './spatial-geometry';
 
 export interface DemoSolid extends Solid {
   id: string;
-  kind: SolidKind;
+  kind: string;
 }
 
-export const movementSettings: MovementSettings = {
-  radius: 0.28,
-  height: 1.8,
-  maxStep: 0.26,
-  bounds: { minX: -14, maxX: 14, minZ: -10, maxZ: 15 }
-};
-
-function box(
-  id: string, kind: SolidKind,
-  minX: number, minY: number, minZ: number,
-  maxX: number, maxY: number, maxZ: number,
-  walkable = false
-): DemoSolid {
-  return {
-    id, kind, min: { x: minX, y: minY, z: minZ },
-    max: { x: maxX, y: maxY, z: maxZ }, walkable
-  };
+interface SolidDefinition {
+  id: string;
+  kind: string;
+  walkable: boolean;
+  min?: Position3;
+  max?: Position3;
+  minY?: number;
+  maxY?: number;
+  footprint?: PointXZ[];
+  ramp?: { heightAtMinX: number; heightAtMaxX: number };
 }
 
-export function createSpatialWorld(): DemoSolid[] {
-  const solids: DemoSolid[] = [
-    box('ground', 'ground', -14, -0.15, -10, 14, 0, 15, true),
-    box('bridge', 'bridge', -7, 2.75, -2.8, 7, 3, 2.8, true),
-    box('upper', 'upper', -2.5, 5.75, -1.4, 2.5, 6, 1.4, true),
-    box('house-west', 'wall', 7.4, 0, -8.3, 7.7, 2.9, -4.5),
-    box('house-east', 'wall', 12.1, 0, -8.3, 12.4, 2.9, -4.5),
-    box('house-north', 'wall', 7.4, 0, -8.3, 12.4, 2.9, -8),
-    box('house-front-left', 'wall', 7.4, 0, -4.8, 9, 2.9, -4.5),
-    box('house-front-right', 'wall', 10.8, 0, -4.8, 12.4, 2.9, -4.5),
-    box('house-roof', 'roof', 7.2, 2.9, -8.5, 12.6, 3.15, -4.3),
-    box('test-wall', 'wall', -4.5, 0, 5.5, -0.5, 2.5, 5.8),
-    box('elevator', 'elevator', -12, 0, 5.1, -9, 0.2, 7.5, true),
-    box('elevator-landing', 'dock', -9, 2.75, 5.1, -6, 3, 10.1, true),
-    box('rail-platform', 'rail', -6, 2.75, 8.1, -3.5, 3, 10.1, true),
-    box('rail-destination', 'dock', 1, 2.75, 8.1, 3, 3, 10.1, true)
-  ];
+export interface DemoArea {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  maxY: number;
+}
 
-  for (const x of [-5.8, 5.8]) {
-    for (const z of [-2.4, 2.4]) {
-      solids.push(box(`support-${x}-${z}`, 'support',
-        x - 0.18, 0, z - 0.18, x + 0.18, 2.75, z + 0.18));
-    }
+export interface SpatialDemoMap {
+  movement: MovementSettings & { speed: number; eyeHeight: number };
+  guard: { position: Position3; eyeHeight: number };
+  solids: SolidDefinition[];
+  movingPlatforms: { solid: string; axis: string; end: number; speed: number; wait: number }[];
+  areas: DemoArea[];
+  initialPreset: string;
+  presets: { id: string; label: string; position?: Position3; platform?: string }[];
+}
+
+export const spatialMap: SpatialDemoMap = mapData;
+export const movementSettings: MovementSettings = spatialMap.movement;
+
+const isPosition = (point: Position3 | undefined): point is Position3 =>
+  !!point && [point.x, point.y, point.z].every(Number.isFinite);
+
+function createSolid(definition: SolidDefinition): DemoSolid {
+  const { id, kind, walkable, footprint, ramp } = definition;
+  if (!id || !kind || typeof walkable !== 'boolean') {
+    throw new Error('Every solid needs an id, kind and walkable flag');
   }
-
-  const addHex = (
-    id: string, kind: 'hex' | 'hex-upper', centerX: number, centerZ: number,
-    halfWidth: number, halfSide: number, minY: number, maxY: number
-  ): void => {
-    const halfDepth = halfSide + halfWidth * Math.SQRT2;
-    const hex = box(id, kind, centerX - halfWidth, minY, centerZ - halfDepth,
-      centerX + halfWidth, maxY, centerZ + halfDepth, true);
-    hex.footprint = [
-      { x: centerX, z: centerZ - halfDepth },
-      { x: centerX + halfWidth, z: centerZ - halfSide },
-      { x: centerX + halfWidth, z: centerZ + halfSide },
-      { x: centerX, z: centerZ + halfDepth },
-      { x: centerX - halfWidth, z: centerZ + halfSide },
-      { x: centerX - halfWidth, z: centerZ - halfSide }
-    ];
-    solids.push(hex);
-  };
-  addHex('hex-platform', 'hex', 7, 8.4, 2.6, 1.2, 0, 1.5);
-  addHex('hex-upper', 'hex-upper', 7.5, 8.4, 1, 0.7, 1.5, 2.5);
-
-  const addRamp = (
-    id: string, startX: number, baseY: number, risingRight: boolean,
-    centerZ = 0, halfDepth = 1, rise = 3, length = 4
-  ): void => {
-    const ramp = box(id, 'stairs', startX, baseY, centerZ - halfDepth,
-      startX + length, baseY + rise, centerZ + halfDepth, true);
-    ramp.ramp = {
-      heightAtMinX: baseY + (risingRight ? 0 : rise),
-      heightAtMaxX: baseY + (risingRight ? rise : 0)
+  if (footprint) {
+    const { minY, maxY } = definition;
+    if (definition.min || definition.max || ramp || minY === undefined || maxY === undefined ||
+        !Number.isFinite(minY) || !Number.isFinite(maxY) || minY >= maxY ||
+        footprint.length < 3 || !footprint.every(point => Number.isFinite(point.x) && Number.isFinite(point.z))) {
+      throw new Error(`Invalid polygon solid: ${id}`);
+    }
+    let winding = 0;
+    for (let i = 0; i < footprint.length; i++) {
+      const a = footprint[i], b = footprint[(i + 1) % footprint.length];
+      if (a.x === b.x && a.z === b.z) throw new Error(`Duplicate polygon vertices: ${id}`);
+      for (const point of footprint) {
+        const cross = (b.x - a.x) * (point.z - a.z) - (b.z - a.z) * (point.x - a.x);
+        if (Math.abs(cross) < 1e-9) continue;
+        if (winding && Math.sign(cross) !== winding) throw new Error(`Polygon must be convex: ${id}`);
+        winding = Math.sign(cross);
+      }
+    }
+    if (!winding) throw new Error(`Polygon must have an area: ${id}`);
+    const xs = footprint.map(point => point.x), zs = footprint.map(point => point.z);
+    return {
+      id, kind, walkable,
+      min: { x: Math.min(...xs), y: minY, z: Math.min(...zs) },
+      max: { x: Math.max(...xs), y: maxY, z: Math.max(...zs) },
+      footprint: footprint.map(point => ({ ...point }))
     };
-    solids.push(ramp);
-  };
-  addRamp('ground-west', -11, 0, true);
-  addRamp('ground-east', 7, 0, false);
-  addRamp('upper-west', -6.5, 3, true);
-  addRamp('upper-east', 2.5, 3, false);
-  addRamp('hex-stairs', 0.4, 0, true, 7.65, 0.55, 1.5);
-  addRamp('hex-upper-stairs', 5, 1.5, true, 8.85, 0.55, 1, 1.5);
+  }
+  const { min, max } = definition;
+  if (!isPosition(min) || !isPosition(max) ||
+      min.x >= max.x || min.y >= max.y || min.z >= max.z ||
+      definition.minY !== undefined || definition.maxY !== undefined) {
+    throw new Error(`Invalid box solid: ${id}`);
+  }
+  if (ramp && (![ramp.heightAtMinX, ramp.heightAtMaxX].every(Number.isFinite) ||
+      Math.min(ramp.heightAtMinX, ramp.heightAtMaxX) < min.y ||
+      Math.max(ramp.heightAtMinX, ramp.heightAtMaxX) > max.y)) {
+    throw new Error(`Invalid ramp heights: ${id}`);
+  }
+  return { id, kind, walkable, min: { ...min }, max: { ...max }, ...(ramp && { ramp: { ...ramp } }) };
+}
+
+export function createSpatialWorld(map: SpatialDemoMap = spatialMap): DemoSolid[] {
+  const { movement, guard } = map;
+  if (![movement.radius, movement.height, movement.maxStep, movement.speed, movement.eyeHeight,
+    guard.eyeHeight].every(value => Number.isFinite(value) && value > 0) || !isPosition(guard.position) ||
+    !Object.values(movement.bounds).every(Number.isFinite) ||
+    movement.bounds.minX >= movement.bounds.maxX || movement.bounds.minZ >= movement.bounds.maxZ) {
+    throw new Error('Invalid character movement, bounds or guard configuration');
+  }
+  const solids = map.solids.map(createSolid);
+  const byId = new Map(solids.map(solid => [solid.id, solid]));
+  if (byId.size !== solids.length) throw new Error('Solid ids must be unique');
+  const movingIds = new Set<string>();
+  for (const motion of map.movingPlatforms) {
+    const solid = byId.get(motion.solid);
+    if (!solid || solid.footprint || solid.ramp || !solid.walkable || movingIds.has(motion.solid) ||
+        (motion.axis !== 'x' && motion.axis !== 'y') ||
+        !Number.isFinite(motion.end) || motion.end === solid.min[motion.axis] ||
+        !Number.isFinite(motion.speed) || motion.speed <= 0 ||
+        !Number.isFinite(motion.wait) || motion.wait < 0) {
+      throw new Error(`Invalid moving platform: ${motion.solid}`);
+    }
+    movingIds.add(motion.solid);
+  }
+  const areaIds = new Set<string>();
+  for (const area of map.areas) {
+    if (!area.id || areaIds.has(area.id) ||
+        ![area.minX, area.maxX, area.minZ, area.maxZ, area.maxY].every(Number.isFinite) ||
+        area.minX >= area.maxX || area.minZ >= area.maxZ) {
+      throw new Error(`Invalid area: ${area.id}`);
+    }
+    areaIds.add(area.id);
+  }
+  const presetIds = new Set<string>();
+  for (const preset of map.presets) {
+    if (!preset.id || !preset.label || presetIds.has(preset.id) ||
+        (!!preset.position === !!preset.platform) ||
+        (preset.position && !isPosition(preset.position)) ||
+        (preset.platform && !movingIds.has(preset.platform))) {
+      throw new Error(`Invalid demonstration position: ${preset.id}`);
+    }
+    presetIds.add(preset.id);
+  }
+  const initial = map.presets.find(preset => preset.id === map.initialPreset);
+  if (!initial?.position) throw new Error('The initial preset must have a fixed position');
   return solids;
 }
 
-export function isInsideHouse(position: Position3): boolean {
-  return position.x > 7.7 && position.x < 12.1 &&
-    position.z > -8 && position.z < -4.5 && position.y < 2.9;
+export function isInsideArea(position: Position3, area: DemoArea): boolean {
+  return position.x > area.minX && position.x < area.maxX &&
+    position.z > area.minZ && position.z < area.maxZ && position.y < area.maxY;
 }

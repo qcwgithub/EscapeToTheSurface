@@ -1,0 +1,79 @@
+{
+  "movement": {
+    "radius": 0.28,
+    "height": 1.8,
+    "maxStep": 0.26,
+    "bounds": { "minX": -14, "maxX": 14, "minZ": -10, "maxZ": 15 },
+    "speed": 2.9,
+    "eyeHeight": 1.45
+  },
+  "guard": {
+    "position": { "x": 3.5, "y": 3, "z": 2 },
+    "eyeHeight": 1.45
+  },
+  "solids": [
+    { "id": "ground", "kind": "ground", "min": { "x": -14, "y": -0.15, "z": -10 }, "max": { "x": 14, "y": 0, "z": 15 }, "walkable": true },
+    { "id": "bridge", "kind": "bridge", "min": { "x": -7, "y": 2.75, "z": -2.8 }, "max": { "x": 7, "y": 3, "z": 2.8 }, "walkable": true },
+    { "id": "upper", "kind": "upper", "min": { "x": -2.5, "y": 5.75, "z": -1.4 }, "max": { "x": 2.5, "y": 6, "z": 1.4 }, "walkable": true },
+    { "id": "house-west", "kind": "wall", "min": { "x": 7.4, "y": 0, "z": -8.3 }, "max": { "x": 7.7, "y": 2.9, "z": -4.5 }, "walkable": false },
+    { "id": "house-east", "kind": "wall", "min": { "x": 12.1, "y": 0, "z": -8.3 }, "max": { "x": 12.4, "y": 2.9, "z": -4.5 }, "walkable": false },
+    { "id": "house-north", "kind": "wall", "min": { "x": 7.4, "y": 0, "z": -8.3 }, "max": { "x": 12.4, "y": 2.9, "z": -8 }, "walkable": false },
+    { "id": "house-front-left", "kind": "wall", "min": { "x": 7.4, "y": 0, "z": -4.8 }, "max": { "x": 9, "y": 2.9, "z": -4.5 }, "walkable": false },
+    { "id": "house-front-right", "kind": "wall", "min": { "x": 10.8, "y": 0, "z": -4.8 }, "max": { "x": 12.4, "y": 2.9, "z": -4.5 }, "walkable": false },
+    { "id": "house-roof", "kind": "roof", "min": { "x": 7.2, "y": 2.9, "z": -8.5 }, "max": { "x": 12.6, "y": 3.15, "z": -4.3 }, "walkable": false },
+    { "id": "test-wall", "kind": "wall", "min": { "x": -4.5, "y": 0, "z": 5.5 }, "max": { "x": -0.5, "y": 2.5, "z": 5.8 }, "walkable": false },
+    { "id": "elevator", "kind": "elevator", "min": { "x": -12, "y": 0, "z": 5.1 }, "max": { "x": -9, "y": 0.2, "z": 7.5 }, "walkable": true },
+    { "id": "elevator-landing", "kind": "dock", "min": { "x": -9, "y": 2.75, "z": 5.1 }, "max": { "x": -6, "y": 3, "z": 10.1 }, "walkable": true },
+    { "id": "rail-platform", "kind": "rail", "min": { "x": -6, "y": 2.75, "z": 8.1 }, "max": { "x": -3.5, "y": 3, "z": 10.1 }, "walkable": true },
+    { "id": "rail-destination", "kind": "dock", "min": { "x": 1, "y": 2.75, "z": 8.1 }, "max": { "x": 3, "y": 3, "z": 10.1 }, "walkable": true },
+    { "id": "support--5.8--2.4", "kind": "support", "min": { "x": -5.98, "y": 0, "z": -2.58 }, "max": { "x": -5.62, "y": 2.75, "z": -2.22 }, "walkable": false },
+    { "id": "support--5.8-2.4", "kind": "support", "min": { "x": -5.98, "y": 0, "z": 2.22 }, "max": { "x": -5.62, "y": 2.75, "z": 2.58 }, "walkable": false },
+    { "id": "support-5.8--2.4", "kind": "support", "min": { "x": 5.62, "y": 0, "z": -2.58 }, "max": { "x": 5.98, "y": 2.75, "z": -2.22 }, "walkable": false },
+    { "id": "support-5.8-2.4", "kind": "support", "min": { "x": 5.62, "y": 0, "z": 2.22 }, "max": { "x": 5.98, "y": 2.75, "z": 2.58 }, "walkable": false },
+    {
+      "id": "hex-platform", "kind": "hex", "minY": 0, "maxY": 1.5, "walkable": true,
+      "footprint": [
+        { "x": 7, "z": 3.523044737829953 }, { "x": 9.6, "z": 7.2 },
+        { "x": 9.6, "z": 9.6 }, { "x": 7, "z": 13.276955262170048 },
+        { "x": 4.4, "z": 9.6 }, { "x": 4.4, "z": 7.2 }
+      ]
+    },
+    {
+      "id": "hex-upper", "kind": "hex-upper", "minY": 1.5, "maxY": 2.5, "walkable": true,
+      "footprint": [
+        { "x": 7.5, "z": 6.285786437626905 }, { "x": 8.5, "z": 7.7 },
+        { "x": 8.5, "z": 9.1 }, { "x": 7.5, "z": 10.514213562373095 },
+        { "x": 6.5, "z": 9.1 }, { "x": 6.5, "z": 7.7 }
+      ]
+    },
+    { "id": "ground-west", "kind": "stairs", "min": { "x": -11, "y": 0, "z": -1 }, "max": { "x": -7, "y": 3, "z": 1 }, "ramp": { "heightAtMinX": 0, "heightAtMaxX": 3 }, "walkable": true },
+    { "id": "ground-east", "kind": "stairs", "min": { "x": 7, "y": 0, "z": -1 }, "max": { "x": 11, "y": 3, "z": 1 }, "ramp": { "heightAtMinX": 3, "heightAtMaxX": 0 }, "walkable": true },
+    { "id": "upper-west", "kind": "stairs", "min": { "x": -6.5, "y": 3, "z": -1 }, "max": { "x": -2.5, "y": 6, "z": 1 }, "ramp": { "heightAtMinX": 3, "heightAtMaxX": 6 }, "walkable": true },
+    { "id": "upper-east", "kind": "stairs", "min": { "x": 2.5, "y": 3, "z": -1 }, "max": { "x": 6.5, "y": 6, "z": 1 }, "ramp": { "heightAtMinX": 6, "heightAtMaxX": 3 }, "walkable": true },
+    { "id": "hex-stairs", "kind": "stairs", "min": { "x": 0.4, "y": 0, "z": 7.1 }, "max": { "x": 4.4, "y": 1.5, "z": 8.2 }, "ramp": { "heightAtMinX": 0, "heightAtMaxX": 1.5 }, "walkable": true },
+    { "id": "hex-upper-stairs", "kind": "stairs", "min": { "x": 5, "y": 1.5, "z": 8.3 }, "max": { "x": 6.5, "y": 2.5, "z": 9.4 }, "ramp": { "heightAtMinX": 1.5, "heightAtMaxX": 2.5 }, "walkable": true }
+  ],
+  "movingPlatforms": [
+    { "solid": "elevator", "axis": "y", "end": 2.8, "speed": 0.8, "wait": 2.5 },
+    { "solid": "rail-platform", "axis": "x", "end": -1.5, "speed": 1.1, "wait": 2.5 }
+  ],
+  "areas": [
+    { "id": "house", "minX": 7.7, "maxX": 12.1, "minZ": -8, "maxZ": -4.5, "maxY": 2.9 }
+  ],
+  "initialPreset": "start",
+  "presets": [
+    { "id": "start", "label": "楼梯起点", "position": { "x": -12, "y": 0, "z": 0 } },
+    { "id": "ground", "label": "桥下地面", "position": { "x": 0, "y": 0, "z": 0 } },
+    { "id": "bridge", "label": "桥面 A", "position": { "x": -5, "y": 3, "z": 2 } },
+    { "id": "upper", "label": "上层 B", "position": { "x": 0, "y": 6, "z": 0 } },
+    { "id": "hexStairs", "label": "六角台楼梯", "position": { "x": -0.8, "y": 0, "z": 7.65 } },
+    { "id": "hex", "label": "六角台下层", "position": { "x": 4.7, "y": 1.5, "z": 7.65 } },
+    { "id": "hexUpperStairs", "label": "六角台上层楼梯", "position": { "x": 4.7, "y": 1.5, "z": 8.85 } },
+    { "id": "hexUpper", "label": "六角台上层", "position": { "x": 7.5, "y": 2.5, "z": 8.4 } },
+    { "id": "elevator", "label": "电梯旁", "position": { "x": -12.8, "y": 0, "z": 6.3 } },
+    { "id": "elevatorOn", "label": "电梯上", "platform": "elevator" },
+    { "id": "railStart", "label": "轨道左站", "position": { "x": -7.5, "y": 3, "z": 9.1 } },
+    { "id": "railOn", "label": "轨道台上", "platform": "rail-platform" },
+    { "id": "house", "label": "屋内", "position": { "x": 9.9, "y": 0, "z": -6.2 } }
+  ]
+}

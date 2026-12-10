@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSpatialWorld, isInsideHouse, movementSettings } from '../src/spatial-demo-geometry.ts';
+import { createSpatialWorld, isInsideArea, movementSettings, spatialMap } from '../src/spatial-demo-geometry.ts';
 import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
 
 const solids = createSpatialWorld();
@@ -269,7 +269,79 @@ test('sight passes above a slope but is blocked by its solid volume', () => {
 
 test('house entrance is passable and its front wall blocks sight', () => {
   const player = move({ x: 9.9, y: 0, z: -3.8 }, 0, -2);
-  assert.equal(isInsideHouse(player), true);
+  const house = spatialMap.areas.find(area => area.id === 'house');
+  assert.ok(house);
+  assert.equal(isInsideArea(player, house), true);
   assert.equal(sight({ x: 8, y: 0, z: -6 }, { x: 8, y: 0, z: -3 }), false);
   assert.equal(sight({ x: 9.9, y: 0, z: -6 }, { x: 9.9, y: 0, z: -3 }), true);
+});
+
+test('changing map solids changes both movement and sight', () => {
+  const map = structuredClone(spatialMap);
+  const wall = map.solids.find(solid => solid.id === 'test-wall');
+  assert.ok(wall?.min && wall.max);
+  const start = { x: -2, y: 0, z: 4 };
+  const end = { x: -2, y: 0, z: 7 };
+  assert.ok(movePlayer(solids, start, 0, 3, map.movement).z < 5.5);
+  assert.equal(hasSight(solids, start, end, 1.45, 1.45), false);
+  wall.min.x = 20;
+  wall.max.x = 24;
+  const changedWorld = createSpatialWorld(map);
+  assert.ok(Math.abs(movePlayer(changedWorld, start, 0, 3, map.movement).z - 7) < 1e-6);
+  assert.equal(hasSight(changedWorld, start, end, 1.45, 1.45), true);
+});
+
+test('polygon bounds come from the configured footprint', () => {
+  const map = structuredClone(spatialMap);
+  const definition = map.solids.find(solid => solid.id === 'hex-platform');
+  assert.ok(definition?.footprint);
+  for (const point of definition.footprint) point.x += 2;
+  const hex = createSpatialWorld(map).find(solid => solid.id === 'hex-platform');
+  assert.ok(hex?.footprint);
+  assert.equal(hex.min.x, 6.4);
+  assert.equal(hex.max.x, 11.6);
+  assert.equal(containsFootprint(hex, 9, 8.4), true);
+  assert.equal(containsFootprint(hex, 4.5, 8.4), false);
+});
+
+test('configured slope heights change the continuous walking surface', () => {
+  const map = structuredClone(spatialMap);
+  const slope = map.solids.find(solid => solid.id === 'ground-west');
+  assert.ok(slope?.max && slope.ramp);
+  slope.max.y = 2;
+  slope.ramp.heightAtMaxX = 2;
+  const start = { x: -11, y: 0, z: 0 };
+  const original = movePlayer(solids, start, 2, 0, movementSettings);
+  const modified = movePlayer(createSpatialWorld(map), start, 2, 0, map.movement);
+  assert.ok(Math.abs(original.y - 1.5) < 1e-6);
+  assert.ok(Math.abs(modified.y - 1) < 1e-6);
+});
+
+test('world instances do not mutate the map or each other', () => {
+  const first = createSpatialWorld();
+  const second = createSpatialWorld();
+  const elevator = first.find(solid => solid.id === 'elevator');
+  const otherElevator = second.find(solid => solid.id === 'elevator');
+  const original = spatialMap.solids.find(solid => solid.id === 'elevator');
+  assert.ok(elevator && otherElevator && original?.min && original.max);
+  movePlatform(first, elevator, { x: -10.5, y: 0.2, z: 6.3 }, { x: 0, y: 1, z: 0 }, movementSettings);
+  assert.ok(elevator.min.y > 0);
+  assert.equal(otherElevator.min.y, 0);
+  assert.equal(original.min.y, 0);
+  assert.equal(original.max.y, 0.2);
+  first.find(solid => solid.id === 'hex-platform').footprint[0].x += 10;
+  assert.notEqual(first.find(solid => solid.id === 'hex-platform').footprint[0].x,
+    second.find(solid => solid.id === 'hex-platform').footprint[0].x);
+});
+
+test('invalid configured geometry and moving platforms fail explicitly', () => {
+  const duplicate = structuredClone(spatialMap);
+  duplicate.solids.push(structuredClone(duplicate.solids[0]));
+  assert.throws(() => createSpatialWorld(duplicate), /Solid ids must be unique/);
+  const invalidPolygon = structuredClone(spatialMap);
+  invalidPolygon.solids.find(solid => solid.id === 'hex-platform').footprint[1] = { x: 7, z: 8.4 };
+  assert.throws(() => createSpatialWorld(invalidPolygon), /Polygon must be convex/);
+  const invalidMotion = structuredClone(spatialMap);
+  invalidMotion.movingPlatforms[0].solid = 'missing';
+  assert.throws(() => createSpatialWorld(invalidMotion), /Invalid moving platform/);
 });
