@@ -58,11 +58,24 @@ export interface MapObject {
   position: Point;
 }
 
+export interface PlatformConfig {
+  position: Point;
+  width: number;
+  depth: number;
+  height: number;
+  southStairs: {
+    width: number;
+    stepDepth: number;
+    steps: number;
+  };
+}
+
 export interface MapConfig {
   tileSize: number;
   rows: string[];
   walls: WallSegment[];
   objects: MapObject[];
+  platform: PlatformConfig;
   patrol: {
     guard: string;
     points: Point[];

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run build:spatial-standalone",
+    "build:spatial-standalone": "node scripts/build-spatial-standalone.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

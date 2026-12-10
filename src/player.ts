@@ -25,7 +25,7 @@ export class Player {
   }
 
   reset(position: Point): void {
-    this.position.set(position.x, 0, position.z);
+    this.position.set(position.x, this.geometry.groundHeight(position.x, position.z), position.z);
   }
 
   move(directionX: number, directionZ: number, dt: number): void {
@@ -34,7 +34,11 @@ export class Player {
 
     const dx = directionX / magnitude * this.speed * dt;
     const dz = directionZ / magnitude * this.speed * dt;
-    if (this.geometry.canOccupy(this.position.x + dx, this.position.z)) this.position.x += dx;
-    if (this.geometry.canOccupy(this.position.x, this.position.z + dz)) this.position.z += dz;
+    const moveTo = (x: number, z: number): void => {
+      if (!this.geometry.canTraverse(this.position, { x, z })) return;
+      this.position.set(x, this.geometry.groundHeight(x, z), z);
+    };
+    moveTo(this.position.x + dx, this.position.z);
+    moveTo(this.position.x, this.position.z + dz);
   }
 }

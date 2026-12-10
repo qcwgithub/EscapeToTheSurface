@@ -69,7 +69,7 @@ export class Guard {
   }
 
   reset(position: Point): void {
-    this.position.set(position.x, 0, position.z);
+    this.position.set(position.x, this.world.geometry.groundHeight(position.x, position.z), position.z);
     this.visible = true;
     this.mode = GuardMode.Patrol;
     this.patrolIndex = 0;
@@ -148,10 +148,12 @@ export class Guard {
       if (distance <= step) {
         this.position.x = next.x;
         this.position.z = next.z;
+        this.position.y = this.world.geometry.groundHeight(next.x, next.z);
         this.path.shift();
       } else {
         this.position.x += dx / distance * step;
         this.position.z += dz / distance * step;
+        this.position.y = this.world.geometry.groundHeight(this.position.x, this.position.z);
       }
     } else if (this.mode === GuardMode.Patrol) {
       this.patrolIndex = (this.patrolIndex + 1) % this.world.patrol.length;

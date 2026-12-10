@@ -1,0 +1,287 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" role="img" aria-labelledby="title description">
+  <title id="title">废矿村：全地图概念图</title>
+  <desc id="description">一张固定斜俯视的废弃矿村全地图概念图，包含地下矿道、矿村、不同高度的平台、楼梯和救援出口。地下部分以剖面方式展示，实际游戏不会同时显示所有空间。</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#f6ecd5"/>
+      <stop offset="1" stop-color="#e2d0ad"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#9aa28a"/>
+      <stop offset="1" stop-color="#7c8775"/>
+    </linearGradient>
+    <linearGradient id="middle" x2="0" y2="1">
+      <stop stop-color="#a8ad90"/>
+      <stop offset="1" stop-color="#929d82"/>
+    </linearGradient>
+    <linearGradient id="high" x2="0" y2="1">
+      <stop stop-color="#bac0a1"/>
+      <stop offset="1" stop-color="#a9b393"/>
+    </linearGradient>
+    <linearGradient id="cliff" x2="0" y2="1">
+      <stop stop-color="#7b8072"/>
+      <stop offset="1" stop-color="#58655d"/>
+    </linearGradient>
+    <linearGradient id="roof" x2="0" y2="1">
+      <stop stop-color="#aa7660"/>
+      <stop offset="1" stop-color="#765447"/>
+    </linearGradient>
+    <pattern id="roofLines" width="14" height="13" patternUnits="userSpaceOnUse">
+      <path d="M0 12.5H14M7 0v12" fill="none" stroke="#573e35" stroke-width="1" opacity=".38"/>
+    </pattern>
+    <pattern id="groundTiles" width="56" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 0h56M0 0v40" fill="none" stroke="#526d58" stroke-width="1.5" opacity=".24"/>
+      <path d="M8 11h7m24 19h8m-21-9h3" stroke="#d4d4ab" stroke-width="2" opacity=".35"/>
+    </pattern>
+    <pattern id="rockFace" width="100" height="42" patternUnits="userSpaceOnUse">
+      <path d="M0 18 18 12 35 17 51 9 70 14 84 8 100 12M0 35l23-7 15 5 17-8 20 6 25-8M18 12l-2 12m35-15 2 14m31-15-2 14M38 33l-1 9m38-11 3 11" fill="none" stroke="#344f46" stroke-width="2" opacity=".45"/>
+      <path d="M4 20l13-4m39-4 12 3m-37 16 6 2m38-4 12-4" fill="none" stroke="#a9b59c" stroke-width="2" opacity=".55"/>
+    </pattern>
+    <pattern id="planks" width="15" height="11" patternUnits="userSpaceOnUse">
+      <path d="M0 10.5H15M7 0v10" fill="none" stroke="#6b503a" stroke-width="1" opacity=".35"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <symbol id="house" viewBox="0 0 190 150">
+      <path d="M20 128 170 128 184 142 184 148 24 148Z" fill="#344b3e" opacity=".28"/>
+      <path d="M14 89h162v46H14z" fill="#c9b99a" stroke="#594d40" stroke-width="4"/>
+      <path d="M14 89h162v46H14z" fill="url(#planks)"/>
+      <path d="M7 25h176v66H7z" fill="#805d4e" stroke="#59453b" stroke-width="5"/>
+      <path d="M9 43h172v46H9z" fill="url(#roof)"/>
+      <path d="M9 27h172v62H9z" fill="url(#roofLines)"/>
+      <path d="M8 43h174M8 90h174" stroke="#583f35" stroke-width="5"/>
+      <path d="M11 28h168M11 46h168M11 86h168" stroke="#c99b79" stroke-width="2" opacity=".8"/>
+      <path d="M15 99h160M18 130h154M20 93v41M170 93v41" fill="none" stroke="#806a52" stroke-width="3"/>
+      <path d="M80 99h30v36H80z" fill="#654b39" stroke="#4a4136" stroke-width="3"/>
+      <path d="M85 102v30m8-30v30m8-30v30" stroke="#9c7b5b" stroke-width="2"/>
+      <circle cx="104" cy="119" r="2" fill="#edcf87"/>
+      <path d="M33 102h23v18H33zM135 102h23v18h-23z" fill="#dfb66e" stroke="#5b4a39" stroke-width="4"/>
+      <path d="M44 103v16m-10-8h21m91-8v16m-10-8h21" stroke="#745c43" stroke-width="2"/>
+      <path d="M27 124h35m67 0h35" stroke="#695442" stroke-width="4"/>
+      <path d="M135 19v-9h17v18h-17z" fill="#75695a" stroke="#5b5045" stroke-width="3"/>
+      <path d="M135 10h17v6h-17z" fill="#a69a82"/>
+    </symbol>
+    <symbol id="shed" viewBox="0 0 140 118">
+      <path d="M10 98h120l7 10v6H16z" fill="#344b3e" opacity=".27"/>
+      <path d="M10 70h120v34H10z" fill="#b09b79" stroke="#5d4c3b" stroke-width="4"/>
+      <path d="M10 70h120v34H10z" fill="url(#planks)"/>
+      <path d="M4 16h132v56H4z" fill="#786354" stroke="#51483f" stroke-width="4"/>
+      <path d="M6 30h128v40H6z" fill="#9a7a60"/>
+      <path d="M6 18h128v52H6z" fill="url(#roofLines)"/>
+      <path d="M4 30h132M4 71h132" stroke="#594a3e" stroke-width="4"/>
+      <path d="M7 19h126M7 33h126" stroke="#c2a184" stroke-width="2" opacity=".8"/>
+      <path d="M52 77h34v27H52z" fill="#66503d" stroke="#4c4034" stroke-width="3"/>
+      <path d="M59 79v23m9-23v23m10-23v23" stroke="#987555" stroke-width="2"/>
+      <path d="M19 78h17v15H19zM103 78h17v15h-17z" fill="#d0a76d" stroke="#5b4a39" stroke-width="3"/>
+      <path d="M27 78v15m-8-7h17m75-8v15m-8-7h17" stroke="#6e5945" stroke-width="2"/>
+    </symbol>
+    <symbol id="stairs" viewBox="0 0 100 115">
+      <path d="M2 3h96v109H2z" fill="#756e5b" stroke="#4d5548" stroke-width="4"/>
+      <path d="M7 5h86v101H7z" fill="#d0c09a"/>
+      <path d="M7 14h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7zm0 11h86v4H7z" fill="#8f8067"/>
+      <path d="M8 7h84M8 18h84M8 29h84M8 40h84M8 51h84M8 62h84M8 73h84M8 84h84M8 95h84" fill="none" stroke="#e5d7b4" stroke-width="2"/>
+      <path d="M30 7v7m40 4v7M45 29v7m23 4v7M29 51v7m39 4v7M44 73v7m24 4v7M30 95v7" stroke="#b09e7d" stroke-width="2"/>
+      <path d="M4 2v110m92-110v110" stroke="#676653" stroke-width="6"/>
+      <path d="M3 109h94v5H3z" fill="#575c4c"/>
+    </symbol>
+    <symbol id="pine" viewBox="0 0 75 110">
+      <ellipse cx="38" cy="100" rx="34" ry="7" fill="#344b3d" opacity=".28"/>
+      <path d="M33 73h10v27H33z" fill="#685842"/>
+      <ellipse cx="38" cy="75" rx="33" ry="16" fill="#476956" stroke="#3d594c" stroke-width="3"/>
+      <ellipse cx="38" cy="62" rx="28" ry="16" fill="#547a61" stroke="#3d594c" stroke-width="3"/>
+      <ellipse cx="38" cy="49" rx="22" ry="14" fill="#63896c" stroke="#46664f" stroke-width="3"/>
+      <ellipse cx="38" cy="37" rx="15" ry="12" fill="#709876" stroke="#527459" stroke-width="3"/>
+      <ellipse cx="38" cy="28" rx="8" ry="7" fill="#86a986"/>
+      <path d="M10 73q8 6 16 4m-7-17q7 5 14 4m-6-17q5 3 10 3" fill="none" stroke="#87a887" stroke-width="2"/>
+    </symbol>
+    <symbol id="rock" viewBox="0 0 65 42">
+      <path d="M4 31 12 12 29 4 52 9 61 29 51 37 15 37Z" fill="#8d9382" stroke="#68796b" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M12 12 29 4 39 15 23 22Z" fill="#b9bca1"/>
+      <path d="M23 22 39 15 52 9 61 29 51 37Z" fill="#788677"/>
+    </symbol>
+    <symbol id="crate" viewBox="0 0 50 48">
+      <path d="M5 8h40v17H5z" fill="#c49a6d" stroke="#5d4b39" stroke-width="3"/>
+      <path d="M5 25h40v18H5z" fill="#9d754e" stroke="#5d4b39" stroke-width="3"/>
+      <path d="M8 10 42 23M42 10 8 23M8 27l34 14M42 27 8 41" fill="none" stroke="#75553c" stroke-width="3"/>
+      <path d="M8 9h34" stroke="#e0b98b" stroke-width="2"/>
+    </symbol>
+    <symbol id="lamp" viewBox="0 0 30 68">
+      <ellipse cx="15" cy="57" rx="15" ry="5" fill="#3c4c3e" opacity=".25"/>
+      <path d="M15 13v42M8 55h14" fill="none" stroke="#4e4b3b" stroke-width="4"/>
+      <path d="M8 15h14l-2 14H10z" fill="#f3ce7e" stroke="#64513c" stroke-width="3"/>
+      <path d="M7 14 15 8l8 6" fill="#695743"/>
+      <circle cx="15" cy="22" r="14" fill="#f8d78e" opacity=".14"/>
+    </symbol>
+    <symbol id="miner" viewBox="0 0 34 55">
+      <ellipse cx="17" cy="50" rx="14" ry="4" fill="#33473b" opacity=".35"/>
+      <path d="M10 32h6l-1 14h-6zM18 32h6l2 14h-6z" fill="#394e4e" stroke="#303b38" stroke-width="2"/>
+      <path d="M9 19h16l3 15H6z" fill="#5b9b9d" stroke="#344b48" stroke-width="2"/>
+      <path d="M11 10h12v10H11z" fill="#d9aa81" stroke="#4a443a" stroke-width="2"/>
+      <path d="M8 11 10 5h14l2 6z" fill="#d6b166" stroke="#66563c" stroke-width="2"/>
+      <circle cx="17" cy="8" r="2.5" fill="#fff1b1"/>
+    </symbol>
+    <symbol id="guard" viewBox="0 0 34 55">
+      <ellipse cx="17" cy="50" rx="14" ry="4" fill="#33473b" opacity=".35"/>
+      <path d="M10 32h6l-1 14h-6zM18 32h6l2 14h-6z" fill="#3f4640" stroke="#303b38" stroke-width="2"/>
+      <path d="M9 19h16l3 15H6z" fill="#9b6254" stroke="#4f453b" stroke-width="2"/>
+      <path d="M11 10h12v10H11z" fill="#d5aa89" stroke="#4a443a" stroke-width="2"/>
+      <path d="M9 10 11 5h12l2 5z" fill="#52473e" stroke="#3e3a32" stroke-width="2"/>
+    </symbol>
+    <symbol id="cart" viewBox="0 0 80 55">
+      <ellipse cx="40" cy="48" rx="37" ry="5" fill="#33473b" opacity=".3"/>
+      <path d="M8 25h64l-7 17H16z" fill="#755e4a" stroke="#4e463b" stroke-width="4"/>
+      <path d="M9 7h62v19H9z" fill="#4d5148" stroke="#4e463b" stroke-width="4"/>
+      <path d="M14 20 24 10l10 5 12-7 14 5 6 8z" fill="#7f8777" stroke="#555f55" stroke-width="2"/>
+      <path d="M13 26h54M20 28l3 11m15-11v11m15-11-3 11" stroke="#ac8a67" stroke-width="2"/>
+      <circle cx="23" cy="43" r="6" fill="#4d5148" stroke="#343e38" stroke-width="3"/>
+      <circle cx="57" cy="43" r="6" fill="#4d5148" stroke="#343e38" stroke-width="3"/>
+    </symbol>
+    <symbol id="truck" viewBox="0 0 170 100">
+      <ellipse cx="84" cy="88" rx="76" ry="8" fill="#344a3c" opacity=".3"/>
+      <path d="M19 20h130v60H19z" fill="#8a7655" stroke="#534d3d" stroke-width="4"/>
+      <path d="M25 25h120v35H25z" fill="#be9d6d" stroke="#695a43" stroke-width="3"/>
+      <path d="M31 29h108M31 37h108M31 45h108M31 53h108" stroke="#8f7653" stroke-width="2"/>
+      <path d="M108 20h34v60h-34z" fill="#c6a674" stroke="#534d3d" stroke-width="4"/>
+      <path d="M113 25h24v21h-24z" fill="#a9c5b9" stroke="#5f5c48" stroke-width="3"/>
+      <path d="M113 50h24v18h-24z" fill="#d5b783" stroke="#695a43" stroke-width="3"/>
+      <path d="M20 80h129v9H20z" fill="#74694e" stroke="#534d3d" stroke-width="3"/>
+      <path d="M31 81v10m106-10v10" stroke="#303b35" stroke-width="8"/>
+      <path d="M113 85h21" stroke="#f7dc9d" stroke-width="4"/>
+    </symbol>
+  </defs>
+
+  <rect width="1600" height="1100" fill="url(#paper)"/>
+  <text x="74" y="58" fill="#3d4d42" font-family="Microsoft YaHei, sans-serif" font-size="31" font-weight="700" letter-spacing="3">废矿村 · 全地图概念</text>
+  <text x="1524" y="56" text-anchor="end" fill="#798171" font-family="Microsoft YaHei, sans-serif" font-size="17">第二稿 / 固定斜俯视</text>
+
+  <!-- The exposed front edge makes the whole level read as a single piece of terrain. -->
+  <path d="M85 219 112 173 1490 173 1518 219 1518 912 1488 982 111 982 85 912Z" fill="#57685d" stroke="#465b4f" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M85 860 1518 860 1518 912 1488 982 111 982 85 912Z" fill="#59675c"/>
+  <path d="M112 908 1488 908 1488 978 111 978Z" fill="#657267" opacity=".55"/>
+  <path d="M135 929 192 916l40 23 50-16 46 24 72-20 41 22 57-21 77 17 51-21 74 22 53-18 53 24 75-24 63 18 61-19 58 22 64-21 68 18 76-25 57 19" fill="none" stroke="#495e52" stroke-width="5" opacity=".7"/>
+  <path d="M85 219 112 173 1490 173 1518 219 1518 888 1488 918 112 918 85 888Z" fill="url(#ground)" stroke="#4b6254" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M85 219 112 173 1490 173 1518 219 1518 888 1488 918 112 918 85 888Z" fill="url(#groundTiles)"/>
+
+  <!-- The middle and upper terraces each have a visible vertical face. -->
+  <path d="M87 321 1517 321 1517 642 1470 655 1415 648 1365 668 1295 659 1243 680 1170 668 1110 687 1030 677 970 700 900 686 830 705 755 689 688 708 615 694 550 711 480 692 408 705 340 689 270 704 200 686 145 697 87 682Z" fill="url(#cliff)" stroke="#53675a" stroke-width="4"/>
+  <path d="M87 321 1517 321 1517 642 1470 655 1415 648 1365 668 1295 659 1243 680 1170 668 1110 687 1030 677 970 700 900 686 830 705 755 689 688 708 615 694 550 711 480 692 408 705 340 689 270 704 200 686 145 697 87 682Z" fill="url(#rockFace)"/>
+  <path d="M87 321 1517 321 1517 600 1470 613 1415 606 1365 626 1295 617 1243 638 1170 626 1110 645 1030 635 970 658 900 644 830 663 755 647 688 666 615 652 550 669 480 650 408 663 340 647 270 662 200 644 145 655 87 640Z" fill="url(#middle)" stroke="#617968" stroke-width="4"/>
+  <path d="M87 321 1517 321 1517 600 1470 613 1415 606 1365 626 1295 617 1243 638 1170 626 1110 645 1030 635 970 658 900 644 830 663 755 647 688 666 615 652 550 669 480 650 408 663 340 647 270 662 200 644 145 655 87 640Z" fill="url(#groundTiles)"/>
+  <path d="M90 254 1517 254 1517 405 1465 419 1400 408 1340 430 1270 415 1210 436 1140 421 1070 443 1000 428 930 447 860 432 790 451 720 435 650 452 580 437 510 453 440 438 370 455 300 439 230 453 160 438 90 450Z" fill="url(#cliff)" stroke="#53675a" stroke-width="4"/>
+  <path d="M90 254 1517 254 1517 405 1465 419 1400 408 1340 430 1270 415 1210 436 1140 421 1070 443 1000 428 930 447 860 432 790 451 720 435 650 452 580 437 510 453 440 438 370 455 300 439 230 453 160 438 90 450Z" fill="url(#rockFace)"/>
+  <path d="M112 173h1378l28 46v141l-53 14-65-11-60 22-70-15-60 21-70-15-70 22-70-15-70 19-70-15-70 19-70-16-70 17-70-15-70 16-70-15-70 17-70-16-70 14-70-15-70 12V219Z" fill="url(#high)" stroke="#718a72" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M112 173h1378l28 46v141l-53 14-65-11-60 22-70-15-60 21-70-15-70 22-70-15-70 19-70-15-70 19-70-16-70 17-70-15-70 16-70-15-70 17-70-16-70 14-70-15-70 12V219Z" fill="url(#groundTiles)"/>
+  <g fill="none" stroke="#a8ac92" stroke-width="2" opacity=".55">
+    <path d="M115 682l48-15 33 7m72 20 47-15 25 7m69 10 38-15 26 5m220 10 44-16 30 8m181-8 43-15 29 8m80-13 37-14 30 8m135-25 46-13 33 7"/>
+    <path d="M115 433l42-13 30 7m188 10 43-13 27 6m190 11 45-12 25 5m185-11 38-12 30 6m183-11 36-12 28 5"/>
+  </g>
+
+  <!-- Roads meet at the central yard and provide two ways across each terrace. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M330 843 C430 831 492 798 558 748 L610 657 C650 598 735 555 846 530 C968 500 1023 452 1040 393 C1052 352 1123 310 1250 292 L1458 292" stroke="#667b66" stroke-width="102" opacity=".38"/>
+    <path d="M330 843 C430 831 492 798 558 748 L610 657 C650 598 735 555 846 530 C968 500 1023 452 1040 393 C1052 352 1123 310 1250 292 L1458 292" stroke="#c6b791" stroke-width="80"/>
+    <path d="M455 808 C610 820 746 803 895 786 C1032 770 1178 759 1250 708 L1266 630 C1264 571 1182 532 1082 524 L846 530" stroke="#667b66" stroke-width="87" opacity=".38"/>
+    <path d="M455 808 C610 820 746 803 895 786 C1032 770 1178 759 1250 708 L1266 630 C1264 571 1182 532 1082 524 L846 530" stroke="#c4b58f" stroke-width="68"/>
+    <path d="M846 530 C707 537 568 543 430 528 C345 519 306 488 305 431 L305 368 C306 322 390 295 480 292 C645 287 808 301 1005 303" stroke="#667b66" stroke-width="80" opacity=".38"/>
+    <path d="M846 530 C707 537 568 543 430 528 C345 519 306 488 305 431 L305 368 C306 322 390 295 480 292 C645 287 808 301 1005 303" stroke="#c8b994" stroke-width="62"/>
+    <path d="M330 843 C430 831 492 798 558 748 L610 657 C650 598 735 555 846 530 C968 500 1023 452 1040 393 C1052 352 1123 310 1250 292 L1458 292" stroke="url(#groundTiles)" stroke-width="80"/>
+    <path d="M455 808 C610 820 746 803 895 786 C1032 770 1178 759 1250 708 L1266 630 C1264 571 1182 532 1082 524 L846 530" stroke="url(#groundTiles)" stroke-width="68"/>
+    <path d="M846 530 C707 537 568 543 430 528 C345 519 306 488 305 431 L305 368 C306 322 390 295 480 292 C645 287 808 301 1005 303" stroke="url(#groundTiles)" stroke-width="62"/>
+    <path d="M345 843 C434 829 495 797 558 748 M672 614 C736 567 810 555 865 542 M1119 316 C1186 296 1250 292 1308 292" stroke="#ddcfaa" stroke-width="3" stroke-dasharray="17 27" opacity=".5"/>
+  </g>
+
+  <!-- Stairways cover the terrace faces at the actual route crossings. -->
+  <use href="#stairs" x="555" y="616" width="92" height="112"/>
+  <use href="#stairs" x="1220" y="599" width="90" height="108"/>
+  <use href="#stairs" x="260" y="350" width="90" height="110"/>
+  <use href="#stairs" x="992" y="350" width="94" height="110"/>
+
+  <!-- Mine is drawn as a cutaway in the same full-map overview. -->
+  <path d="M112 736 147 703 225 696 279 712 327 702 390 720 428 753 457 776 455 886 425 919 112 919Z" fill="#4f6056" stroke="#40574b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M115 766 164 730 222 730 250 743 295 733 345 748 374 772 421 774 443 796 443 874 415 902 119 902Z" fill="#344c43"/>
+  <path d="M136 814 161 784 204 779 229 791 256 779 299 784 317 800 368 798 402 805 430 815 430 849 399 847 366 842 319 843 296 858 257 862 229 850 203 865 163 863 136 850Z" fill="#9d9a7f" stroke="#607063" stroke-width="4"/>
+  <path d="M151 823 C194 819 213 815 241 821 S287 828 315 824 S367 820 418 829" fill="none" stroke="#c3b398" stroke-width="32" stroke-linecap="round"/>
+  <path d="M398 817 Q429 819 477 820 L477 851 Q429 849 398 844Z" fill="#c6b791"/>
+  <path d="M144 806h62v61h-62M252 800h59v61h-59M367 797h52v53h-52" fill="none" stroke="#795d43" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M139 805h72m36-6h69m46-3h61" stroke="#b48b60" stroke-width="5"/>
+  <path d="M155 830 C220 827 245 833 309 831 S369 826 420 835M155 841 C220 838 245 844 309 842 S369 837 420 846" fill="none" stroke="#5e6256" stroke-width="3"/>
+  <path d="m177 828-1 13m26-13-1 13m28-12-1 13m28-12-1 13m28-12-1 13m29-13-1 13m29-13-1 13m29-12-1 13m29-11-1 13" stroke="#7b684e" stroke-width="4"/>
+  <use href="#miner" x="177" y="787" width="36" height="58"/>
+  <use href="#cart" x="272" y="791" width="65" height="45"/>
+  <use href="#lamp" x="350" y="790" width="23" height="52"/>
+
+  <!-- Buildings and props are kept clear of the main paths. -->
+  <use href="#house" x="435" y="400" width="184" height="145"/>
+  <use href="#house" x="713" y="396" width="188" height="148"/>
+  <use href="#shed" x="1112" y="420" width="145" height="122"/>
+  <use href="#shed" x="545" y="181" width="138" height="116"/>
+  <use href="#house" x="750" y="170" width="185" height="146"/>
+  <use href="#shed" x="1116" y="177" width="145" height="122"/>
+
+  <use href="#truck" x="1280" y="237" width="166" height="98"/>
+  <use href="#guard" x="900" y="504" width="31" height="50"/>
+  <use href="#guard" x="1200" y="286" width="31" height="50"/>
+  <use href="#lamp" x="396" y="467" width="28" height="63"/>
+  <use href="#lamp" x="940" y="467" width="28" height="63"/>
+  <use href="#lamp" x="1192" y="691" width="28" height="63"/>
+  <use href="#lamp" x="1092" y="248" width="28" height="63"/>
+  <use href="#crate" x="645" y="547" width="44" height="42"/>
+  <use href="#crate" x="677" y="558" width="39" height="38"/>
+  <use href="#crate" x="1083" y="564" width="43" height="41"/>
+  <use href="#crate" x="1118" y="570" width="36" height="35"/>
+  <use href="#cart" x="747" y="691" width="83" height="57"/>
+  <use href="#cart" x="450" y="210" width="71" height="49"/>
+
+  <g fill="none" stroke="#7a664d" stroke-width="5" stroke-linecap="round">
+    <path d="M360 596h136m310 15h110m-549-29v28m42-28v28m42-28v28m42-28v28m315-28v28m42-28v28m42-28v28"/>
+    <path d="M1330 478h120m-117-13v27m40-27v27m40-27v27m37-27v27"/>
+    <path d="M684 235h46m-45-14v28m44-28v28"/>
+  </g>
+  <g fill="none" stroke="#b8a27a" stroke-width="2" opacity=".8">
+    <path d="M360 593h136m310 15h110m414-133h120"/>
+  </g>
+
+  <use href="#pine" x="109" y="186" width="63" height="92"/>
+  <use href="#pine" x="166" y="207" width="48" height="72"/>
+  <use href="#pine" x="1377" y="387" width="65" height="96"/>
+  <use href="#pine" x="1442" y="411" width="54" height="80"/>
+  <use href="#pine" x="114" y="475" width="68" height="100"/>
+  <use href="#pine" x="168" y="522" width="54" height="80"/>
+  <use href="#pine" x="1403" y="720" width="72" height="106"/>
+  <use href="#pine" x="1342" y="744" width="57" height="84"/>
+  <use href="#rock" x="196" y="603" width="58" height="38"/>
+  <use href="#rock" x="942" y="685" width="66" height="43"/>
+  <use href="#rock" x="1370" y="568" width="66" height="43"/>
+  <use href="#rock" x="383" y="218" width="53" height="35"/>
+  <g fill="#758d70" opacity=".8">
+    <path d="M239 628q14-24 28 0-13-7-28 0m22 3q12-20 24 0-12-6-24 0m726 106q14-24 28 0-13-7-28 0m22 3q12-20 24 0-12-6-24 0"/>
+    <path d="M1330 570q14-24 28 0-13-7-28 0m23 2q12-20 24 0-12-6-24 0M396 286q14-24 28 0-13-7-28 0"/>
+  </g>
+
+  <!-- Small location labels identify the level, not the player's screen or visibility. -->
+  <g font-family="Microsoft YaHei, sans-serif" font-weight="700" text-anchor="middle">
+    <g transform="translate(203 886)">
+      <rect x="-84" y="-20" width="168" height="34" rx="17" fill="#ecdfc3" stroke="#6e7c68" stroke-width="2"/>
+      <text y="4" fill="#40574a" font-size="17">地下矿道 · 起点</text>
+    </g>
+    <g transform="translate(692 615)">
+      <rect x="-69" y="-20" width="138" height="34" rx="17" fill="#ecdfc3" stroke="#829078" stroke-width="2"/>
+      <text y="4" fill="#40574a" font-size="17">矿村中层</text>
+    </g>
+    <g transform="translate(860 361)">
+      <rect x="-69" y="-20" width="138" height="34" rx="17" fill="#ecdfc3" stroke="#829078" stroke-width="2"/>
+      <text y="4" fill="#40574a" font-size="17">山路高台</text>
+    </g>
+    <g transform="translate(1370 207)">
+      <rect x="-68" y="-20" width="136" height="34" rx="17" fill="#ecdfc3" stroke="#829078" stroke-width="2"/>
+      <text y="4" fill="#40574a" font-size="17">救援出口</text>
+    </g>
+  </g>
+  <g transform="translate(1463 99)" fill="#617362" font-family="Microsoft YaHei, sans-serif" text-anchor="middle">
+    <text y="-4" font-size="14" font-weight="700">北</text>
+    <path d="M0 3-7 19 0 16 7 19Z" fill="#617362"/>
+  </g>
+  <text x="76" y="1040" fill="#657463" font-family="Microsoft YaHei, sans-serif" font-size="17">地图约 60 × 40 米　·　地下以剖面示意　·　路线与比例均可调整</text>
+  <text x="1524" y="1040" text-anchor="end" fill="#657463" font-family="Microsoft YaHei, sans-serif" font-size="17">低处 → 矿村 → 山路 → 救援</text>
+</svg>

@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title description">
+  <title id="title">矿村立体迷宫：同一坐标的多层路线</title>
+  <desc id="description">一张约四十五度正交斜俯视的矿村全地图。地面通道、四米高的桥和八米高的平台在相同的水平坐标处上下重叠；楼梯连接各层。桥和高台局部半透明，只为展示下层路线。</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#faf1dd"/>
+      <stop offset="1" stop-color="#e6d6b7"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#a7ca98"/>
+      <stop offset="1" stop-color="#7eae88"/>
+    </linearGradient>
+    <linearGradient id="cliff" x2="0" y2="1">
+      <stop stop-color="#77917e"/>
+      <stop offset="1" stop-color="#4f7064"/>
+    </linearGradient>
+    <linearGradient id="roof" x2="0" y2="1">
+      <stop stop-color="#c58668"/>
+      <stop offset="1" stop-color="#8f584a"/>
+    </linearGradient>
+    <pattern id="grid" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0H2M0 0V2" fill="none" stroke="#47745d" stroke-width=".06" opacity=".3"/>
+      <path d="M.3 1.2h.25m1.05-.7h.2" stroke="#f1efc9" stroke-width=".09" opacity=".5"/>
+    </pattern>
+    <pattern id="planks" width="1.5" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 0V6M.25 .2v5.6" fill="none" stroke="#825b3e" stroke-width=".1" opacity=".6"/>
+      <path d="M.6 .3v5.4" stroke="#f2d2a0" stroke-width=".08" opacity=".7"/>
+    </pattern>
+    <pattern id="floor" width="2" height="2" patternUnits="userSpaceOnUse">
+      <rect width="2" height="2" fill="#e2c99e"/>
+      <path d="M0 0H2M0 0V2M0 1H2" fill="none" stroke="#b48f6d" stroke-width=".06" opacity=".7"/>
+    </pattern>
+    <pattern id="roofTiles" width="1" height=".8" patternUnits="userSpaceOnUse">
+      <path d="M0 0H1M.5 0V.8" fill="none" stroke="#6b443c" stroke-width=".07" opacity=".55"/>
+      <path d="M.1 .2h.3" stroke="#e9b698" stroke-width=".06"/>
+    </pattern>
+    <symbol id="stairs-up" viewBox="0 0 6 10" overflow="visible">
+      <g fill="#e8d2a2" stroke="#9e8d6c" stroke-width=".1">
+        <rect x="0" y=".5" width=".75" height="6"/>
+        <rect x=".75" y="1" width=".75" height="6"/>
+        <rect x="1.5" y="1.5" width=".75" height="6"/>
+        <rect x="2.25" y="2" width=".75" height="6"/>
+        <rect x="3" y="2.5" width=".75" height="6"/>
+        <rect x="3.75" y="3" width=".75" height="6"/>
+        <rect x="4.5" y="3.5" width=".75" height="6"/>
+        <rect x="5.25" y="4" width=".75" height="6"/>
+      </g>
+      <path d="M.1 .8v5.3m.75-4.8v5.3m.75-4.8v5.3m.75-4.8v5.3m.75-4.8v5.3m.75-4.8v5.3m.75-4.8v5.3m.75-4.8v5.3" stroke="#fff0c8" stroke-width=".09"/>
+    </symbol>
+    <symbol id="miner" viewBox="0 0 32 44">
+      <ellipse cx="16" cy="39" rx="13" ry="4" fill="#31564a" opacity=".3"/>
+      <path d="M9 27h6v9H9zm9 0h6v9h-6z" fill="#445a57" stroke="#364b45" stroke-width="2"/>
+      <path d="M8 17h16l3 13H5z" fill="#5aafb0" stroke="#3b665f" stroke-width="2"/>
+      <path d="M11 8h10v10H11z" fill="#e9b78e" stroke="#745946" stroke-width="2"/>
+      <path d="M8 8q1-7 8-7t8 7z" fill="#e5b75e" stroke="#7b6848" stroke-width="2"/>
+      <circle cx="16" cy="5" r="2" fill="#fff3b1"/>
+    </symbol>
+    <symbol id="guard" viewBox="0 0 32 44">
+      <ellipse cx="16" cy="39" rx="13" ry="4" fill="#31564a" opacity=".3"/>
+      <path d="M9 27h6v9H9zm9 0h6v9h-6z" fill="#495450" stroke="#364b45" stroke-width="2"/>
+      <path d="M8 17h16l3 13H5z" fill="#a75e55" stroke="#704c43" stroke-width="2"/>
+      <path d="M11 8h10v10H11z" fill="#e1ad87" stroke="#745946" stroke-width="2"/>
+      <path d="M8 8q1-7 8-7t8 7z" fill="#68574a" stroke="#4d4a3f" stroke-width="2"/>
+    </symbol>
+    <symbol id="truck" viewBox="0 0 116 70">
+      <ellipse cx="58" cy="63" rx="55" ry="6" fill="#31564a" opacity=".3"/>
+      <path d="M4 12h108v43H4z" fill="#bd9869" stroke="#625240" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M9 17h70v22H9z" fill="#d3b281" stroke="#856e50" stroke-width="2"/>
+      <path d="M13 21h62M13 28h62M13 35h62" stroke="#a7865f" stroke-width="2"/>
+      <path d="M80 14h28v40H80z" fill="#e3c18a" stroke="#625240" stroke-width="3"/>
+      <path d="M84 18h20v13H84z" fill="#9dc8bf" stroke="#716c53" stroke-width="2"/>
+      <path d="M84 35h20v13H84z" fill="#e9d29e" stroke="#a58a64" stroke-width="2"/>
+      <path d="M5 55h106v6H5z" fill="#76664c" stroke="#625240" stroke-width="3"/>
+      <path d="M18 56v8m79-8v8" stroke="#3f5149" stroke-width="7"/>
+    </symbol>
+    <symbol id="goal" viewBox="0 0 34 34">
+      <circle cx="17" cy="17" r="16" fill="#fff0b7" stroke="#a47a3e" stroke-width="3"/>
+      <path d="M17 6 25 17 17 27 9 17Z" fill="#dba85c" stroke="#9b713a" stroke-width="2"/>
+      <path d="M17 9v14m-5-7h10" stroke="#fff1bc" stroke-width="2"/>
+    </symbol>
+  </defs>
+
+  <rect width="1600" height="1040" fill="url(#paper)"/>
+  <text x="100" y="57" fill="#3e5b50" font-family="Microsoft YaHei, sans-serif" font-size="31" font-weight="700" letter-spacing="2">废矿村 · 立体迷宫</text>
+  <text x="100" y="91" fill="#718575" font-family="Microsoft YaHei, sans-serif" font-size="17">同一位置可以从桥下、桥面和更高的平台经过</text>
+  <text x="1530" y="57" text-anchor="end" fill="#778b75" font-family="Microsoft YaHei, sans-serif" font-size="16">全地图概念 / 画风与规则未定</text>
+
+  <!-- Screen projection: x = 110 + 20x, screen-y = 810 - (20/sqrt(2)) * (z + y). -->
+  <g transform="translate(110 810) scale(20 -14.1421356)">
+    <rect x="0" y="-2.5" width="60" height="2.5" fill="#547669" stroke="#476b5d" stroke-width=".15"/>
+    <rect x="0" y="0" width="60" height="40" fill="url(#ground)" stroke="#476b5d" stroke-width=".18" data-plane-height="0" data-x="0" data-z="0" data-width="60" data-depth="40"/>
+    <rect x="0" y="0" width="60" height="40" fill="url(#grid)"/>
+
+    <!-- Ground paths continue beneath the elevated structures. -->
+    <g fill="#dfce9e" opacity=".9">
+      <rect x="30" y="4" width="4" height="32" data-underpass="true"/>
+      <rect x="2" y="16" width="56" height="6"/>
+      <rect x="2" y="6" width="26" height="4"/>
+      <rect x="36" y="26" width="22" height="4"/>
+    </g>
+    <g fill="url(#grid)" opacity=".8">
+      <rect x="30" y="4" width="4" height="32"/>
+      <rect x="2" y="16" width="56" height="6"/>
+      <rect x="2" y="6" width="26" height="4"/>
+      <rect x="36" y="26" width="22" height="4"/>
+    </g>
+
+    <!-- Ground-level walls are 2.2 metres high; their gaps form the maze. -->
+    <g fill="#5c7d6c" stroke="#496a5b" stroke-width=".12">
+      <rect x="2" y="10" width="10" height="2.2" data-wall="h" data-x1="2" data-x2="12" data-z="10"/>
+      <rect x="16" y="10" width="12" height="2.2" data-wall="h" data-x1="16" data-x2="28" data-z="10"/>
+      <rect x="36" y="10" width="8" height="2.2" data-wall="h" data-x1="36" data-x2="44" data-z="10"/>
+      <rect x="50" y="10" width="8" height="2.2" data-wall="h" data-x1="50" data-x2="58" data-z="10"/>
+      <rect x="2" y="26" width="4" height="2.2" data-wall="h" data-x1="2" data-x2="6" data-z="26"/>
+      <rect x="10" y="26" width="4" height="2.2" data-wall="h" data-x1="10" data-x2="14" data-z="26"/>
+      <rect x="2" y="36" width="12" height="2.2" data-wall="h" data-x1="2" data-x2="14" data-z="36"/>
+      <rect x="16" y="26" width="12" height="2.2" data-wall="h" data-x1="16" data-x2="28" data-z="26"/>
+      <rect x="36" y="26" width="6" height="2.2" data-wall="h" data-x1="36" data-x2="42" data-z="26"/>
+      <rect x="58" y="26" width="2" height="2.2" data-wall="h" data-x1="58" data-x2="60" data-z="26"/>
+      <rect x="16" y="34" width="10" height="2.2" data-wall="h" data-x1="16" data-x2="26" data-z="34"/>
+      <rect x="36" y="34" width="6" height="2.2" data-wall="h" data-x1="36" data-x2="42" data-z="34"/>
+      <rect x="2" y="18" width="6" height="2.2" data-wall="h" data-x1="2" data-x2="8" data-z="18"/>
+      <rect x="52" y="18" width="6" height="2.2" data-wall="h" data-x1="52" data-x2="58" data-z="18"/>
+      <rect x="1.8" y="26" width=".4" height="12.2" data-wall="v" data-x="2" data-z1="26" data-z2="36"/>
+      <rect x="13.8" y="2" width=".4" height="10.2" data-wall="v" data-x="14" data-z1="2" data-z2="10"/>
+      <rect x="13.8" y="26" width=".4" height="6.2" data-wall="v" data-x="14" data-z1="26" data-z2="30"/>
+      <rect x="13.8" y="32" width=".4" height="8.2" data-wall="v" data-x="14" data-z1="32" data-z2="38"/>
+      <rect x="19.8" y="4" width=".4" height="8.2" data-wall="v" data-x="20" data-z1="4" data-z2="10"/>
+      <rect x="19.8" y="28" width=".4" height="12.2" data-wall="v" data-x="20" data-z1="28" data-z2="38"/>
+      <rect x="39.8" y="2" width=".4" height="10.2" data-wall="v" data-x="40" data-z1="2" data-z2="10"/>
+      <rect x="39.8" y="30" width=".4" height="10.2" data-wall="v" data-x="40" data-z1="30" data-z2="38"/>
+    </g>
+    <g fill="#a7bea0" opacity=".8">
+      <rect x="2" y="12.2" width="10" height=".3"/><rect x="16" y="12.2" width="12" height=".3"/>
+      <rect x="36" y="12.2" width="8" height=".3"/><rect x="50" y="12.2" width="8" height=".3"/>
+      <rect x="2" y="28.2" width="4" height=".3"/><rect x="10" y="28.2" width="4" height=".3"/><rect x="16" y="28.2" width="12" height=".3"/>
+      <rect x="36" y="28.2" width="6" height=".3"/><rect x="16" y="36.2" width="10" height=".3"/>
+    </g>
+
+    <!-- Roofed ground-level house: footprint 12 x 10 metres. -->
+    <g transform="translate(2 26)" data-house-x="2" data-house-z="26" data-house-width="12" data-house-depth="10">
+      <rect x="0" y="0" width="12" height="3" fill="#dfc69a" stroke="#604d3f" stroke-width=".18"/>
+      <rect x="4" y="0" width="4" height="2.3" fill="#795340" stroke="#60483b" stroke-width=".12"/>
+      <path d="M4.6 .1v2m.6-2v2m.6-2v2m.6-2v2m.6-2v2" stroke="#b48b64" stroke-width=".09"/>
+      <rect x="1" y=".8" width="1.5" height="1" fill="#f3ce83" stroke="#705545" stroke-width=".12"/>
+      <rect x="9.5" y=".8" width="1.5" height="1" fill="#f3ce83" stroke="#705545" stroke-width=".12"/>
+      <rect x="-.3" y="3" width="12.6" height="10" fill="#9d705e" stroke="#65483f" stroke-width=".2"/>
+      <rect x="-.2" y="3" width="12.4" height="7" fill="url(#roof)"/>
+      <rect x="-.2" y="3.1" width="12.4" height="9.8" fill="url(#roofTiles)"/>
+      <path d="M-.3 10H12.3M-.3 3H12.3" stroke="#65483f" stroke-width=".2"/>
+      <path d="M12 4h.7v2h-.7" fill="#efd5a2" stroke="#8f7353" stroke-width=".15"/>
+    </g>
+
+    <!-- Second house is shown without a roof so its routes can be read. -->
+    <g data-house-x="44" data-house-z="26" data-house-width="12" data-house-depth="10">
+      <rect x="44" y="26" width="12" height="10" fill="url(#floor)"/>
+      <path d="M44 26V38.2H56V34.2M56 32.2V28.2H52M48 28.2H44V26M48 26V30M48 32V38.2M48 34.2H52M54 34.2H56" fill="none" stroke="#725a47" stroke-width=".36" stroke-linejoin="round"/>
+      <path d="M48 26h4M56 30v2" stroke="#f9dfa6" stroke-width=".25"/>
+      <rect x="45" y="34" width="2" height="1.2" fill="#bc926c" stroke="#8b6a50" stroke-width=".12"/>
+      <rect x="53" y="34" width="2" height="1.2" fill="#d0a379" stroke="#8b6a50" stroke-width=".12"/>
+      <g fill="none" stroke="none">
+        <path data-wall="h" data-x1="44" data-x2="48" data-z="26"/>
+        <path data-wall="h" data-x1="52" data-x2="56" data-z="26"/>
+        <path data-wall="h" data-x1="44" data-x2="56" data-z="36"/>
+        <path data-wall="v" data-x="44" data-z1="26" data-z2="36"/>
+        <path data-wall="v" data-x="56" data-z1="26" data-z2="30"/>
+        <path data-wall="v" data-x="56" data-z1="32" data-z2="36"/>
+        <path data-wall="v" data-x="48" data-z1="26" data-z2="28"/>
+        <path data-wall="v" data-x="48" data-z1="30" data-z2="36"/>
+        <path data-wall="h" data-x1="48" data-x2="52" data-z="32"/>
+        <path data-wall="h" data-x1="54" data-x2="56" data-z="32"/>
+      </g>
+    </g>
+
+    <!-- Vertical columns support the four-metre bridge without filling the underpass. -->
+    <g fill="#6a6753" stroke="#4f5d4c" stroke-width=".1">
+      <rect x="14.3" y="14" width=".5" height="4"/>
+      <rect x="24" y="14" width=".5" height="4"/>
+      <rect x="45.2" y="14" width=".5" height="4"/>
+      <rect x="14.3" y="24" width=".5" height="4"/>
+      <rect x="24" y="24" width=".5" height="4"/>
+      <rect x="45.2" y="24" width=".5" height="4"/>
+    </g>
+
+    <!-- First bridge: the middle section is translucent so the ground passage can be seen. -->
+    <rect x="14" y="17.5" width="32" height=".5" fill="#836346" stroke="#5b5948" stroke-width=".12"/>
+    <g id="level4" transform="translate(0 4)" data-plane-height="4">
+      <rect x="14" y="14" width="12" height="10" fill="#cfa474" stroke="#806244" stroke-width=".15" data-x="14" data-z="14" data-width="12" data-depth="10"/>
+      <rect x="26" y="14" width="10" height="10" fill="#d4ae7d" fill-opacity=".48" stroke="#806244" stroke-width=".15" data-x="26" data-z="14" data-width="10" data-depth="10"/>
+      <rect x="36" y="14" width="10" height="10" fill="#cfa474" stroke="#806244" stroke-width=".15" data-x="36" data-z="14" data-width="10" data-depth="10"/>
+      <rect x="14" y="14" width="32" height="10" fill="url(#planks)" opacity=".65"/>
+      <path d="M14 14H46M14 24H46" stroke="#76563f" stroke-width=".24"/>
+      <path d="M14 14.4H46M14 24.4H46" stroke="#e8c392" stroke-width=".1"/>
+      <!-- Low dividers leave a turn around opposite ends. -->
+      <rect x="17.8" y="16" width=".4" height="4" fill="#7d664d" stroke="#5f5d4b" stroke-width=".1"/>
+      <rect x="43.8" y="18" width=".4" height="4" fill="#7d664d" stroke="#5f5d4b" stroke-width=".1"/>
+    </g>
+
+    <!-- Ground-to-bridge ramps and bridge-to-upper ramps meet their respective platforms. -->
+    <use href="#stairs-up" x="8" y="16" width="6" height="10" data-ramp="ground-west" data-x0="8" data-x1="14" data-z0="16" data-z1="22" data-y0="0" data-y1="4"/>
+    <g transform="translate(52 16) scale(-1 1)" data-ramp="ground-east" data-x0="46" data-x1="52" data-z0="16" data-z1="22" data-y0="4" data-y1="0">
+      <use href="#stairs-up" x="0" y="0" width="6" height="10"/>
+    </g>
+    <use href="#stairs-up" x="20" y="20" width="6" height="10" data-ramp="upper-west" data-x0="20" data-x1="26" data-z0="16" data-z1="22" data-y0="4" data-y1="8"/>
+    <g transform="translate(42 20) scale(-1 1)" data-ramp="upper-east" data-x0="36" data-x1="42" data-z0="16" data-z1="22" data-y0="8" data-y1="4">
+      <use href="#stairs-up" x="0" y="0" width="6" height="10"/>
+    </g>
+
+    <!-- Columns connect the upper platform to the bridge below. -->
+    <g fill="#816d51" stroke="#645c49" stroke-width=".1">
+      <rect x="26.4" y="20" width=".4" height="4"/>
+      <rect x="35.2" y="20" width=".4" height="4"/>
+      <rect x="26.4" y="26" width=".4" height="4"/>
+      <rect x="35.2" y="26" width=".4" height="4"/>
+    </g>
+
+    <!-- Upper platform sits over the bridge and the ground at the same x,z. -->
+    <rect x="26" y="23.5" width="10" height=".5" fill="#ac7653" stroke="#755743" stroke-width=".12"/>
+    <g id="level8" transform="translate(0 8)" data-plane-height="8">
+      <rect x="26" y="16" width="10" height="6" fill="#e8c189" fill-opacity=".63" stroke="#9b7151" stroke-width=".18" data-x="26" data-z="16" data-width="10" data-depth="6"/>
+      <rect x="26" y="16" width="10" height="6" fill="url(#planks)" opacity=".55"/>
+      <path d="M26 16H36M26 22H36" stroke="#88634b" stroke-width=".24"/>
+      <path d="M26 16.4H36M26 22.4H36" stroke="#f3d9ae" stroke-width=".1"/>
+      <rect x="26" y="19" width="4" height=".3" fill="#997559"/>
+      <rect x="34" y="19" width="2" height=".3" fill="#997559"/>
+    </g>
+  </g>
+
+  <!-- Three projected points correspond to the same horizontal world coordinate. -->
+  <path d="M750 428.1623V541.2994" stroke="#fff6d8" stroke-width="5" stroke-dasharray="7 6" opacity=".95"/>
+  <path d="M750 428.1623V541.2994" stroke="#547b69" stroke-width="2" stroke-dasharray="7 6"/>
+  <circle cx="750" cy="541.2994" r="7" fill="#6b9b75" stroke="#fff5d5" stroke-width="3" data-point-x="32" data-point-z="19" data-point-y="0"/>
+  <circle cx="750" cy="484.7309" r="7" fill="#6f9eae" stroke="#fff5d5" stroke-width="3" data-point-x="32" data-point-z="19" data-point-y="4"/>
+  <circle cx="750" cy="428.1623" r="7" fill="#d99c64" stroke="#fff5d5" stroke-width="3" data-point-x="32" data-point-z="19" data-point-y="8"/>
+  <g font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#496d5c" stroke="#fff5d5" stroke-width="4" paint-order="stroke">
+    <text x="764" y="546">地面</text>
+    <text x="764" y="489">桥面</text>
+    <text x="764" y="432">高台</text>
+  </g>
+
+  <use href="#miner" x="174" y="718" width="30" height="41"/>
+  <use href="#guard" x="505" y="649" width="27" height="37"/>
+  <use href="#guard" x="971" y="496" width="27" height="37"/>
+  <use href="#truck" x="1210" y="244" width="110" height="66"/>
+  <use href="#goal" x="213" y="722" width="34" height="34" data-goal-x="6" data-goal-z="5" data-goal-y="0"/>
+  <use href="#goal" x="433" y="468" width="34" height="34" data-goal-x="17" data-goal-z="19" data-goal-y="4"/>
+  <use href="#goal" x="693" y="397" width="34" height="34" data-goal-x="30" data-goal-z="20" data-goal-y="8"/>
+  <use href="#goal" x="1133" y="369" width="34" height="34" data-goal-x="52" data-goal-z="30" data-goal-y="0"/>
+  <g fill="#72532e" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+    <text x="230" y="744">1</text><text x="450" y="490">2</text><text x="710" y="419">3</text><text x="1150" y="391">4</text>
+  </g>
+  <g font-family="Microsoft YaHei, sans-serif" font-size="15" font-weight="700" text-anchor="middle">
+    <g transform="translate(185 787)"><rect x="-45" y="-19" width="90" height="29" rx="14" fill="#f8eccc" stroke="#719278" stroke-width="2"/><text y="2" fill="#385e4c">矿道起点</text></g>
+    <g transform="translate(1270 250)"><rect x="-43" y="-19" width="86" height="29" rx="14" fill="#f8eccc" stroke="#9ab485" stroke-width="2"/><text y="2" fill="#385e4c">救援点</text></g>
+    <g transform="translate(1040 345)"><rect x="-53" y="-19" width="106" height="29" rx="14" fill="#f8eccc" stroke="#9ab485" stroke-width="2"/><text y="2" fill="#385e4c">房屋去顶</text></g>
+  </g>
+
+  <!-- Cross-section explains the common coordinate without drawing a player viewport. -->
+  <g transform="translate(1350 260)" font-family="Microsoft YaHei, sans-serif">
+    <rect x="0" y="0" width="205" height="397" rx="12" fill="#f7edd5" stroke="#bdc7a6" stroke-width="2"/>
+    <text x="18" y="33" fill="#416756" font-size="19" font-weight="700">同一 (x, z)</text>
+    <text x="18" y="59" fill="#718575" font-size="14">示例：x=32，z=19 米</text>
+    <path d="M102 95V325" fill="none" stroke="#718a77" stroke-width="2" stroke-dasharray="5 6"/>
+    <rect x="21" y="105" width="164" height="19" rx="4" fill="#dfb17d" stroke="#a47b5b" stroke-width="2"/>
+    <circle cx="102" cy="114" r="7" fill="#d99c64" stroke="#fff5d5" stroke-width="3"/>
+    <text x="21" y="94" fill="#805d43" font-size="15" font-weight="700">高平台 · y=8 米</text>
+    <rect x="21" y="201" width="164" height="19" rx="4" fill="#aac8bf" stroke="#769d98" stroke-width="2"/>
+    <circle cx="102" cy="210" r="7" fill="#6f9eae" stroke="#fff5d5" stroke-width="3"/>
+    <text x="21" y="190" fill="#50777b" font-size="15" font-weight="700">桥面 · y=4 米</text>
+    <rect x="21" y="297" width="164" height="19" rx="4" fill="#b9d1a5" stroke="#84a37e" stroke-width="2"/>
+    <circle cx="102" cy="306" r="7" fill="#6b9b75" stroke="#fff5d5" stroke-width="3"/>
+    <text x="21" y="286" fill="#4d7759" font-size="15" font-weight="700">桥下 · y=0 米</text>
+    <text x="18" y="355" fill="#718575" font-size="14">虚线连接同一坐标，</text>
+    <text x="18" y="378" fill="#718575" font-size="14">不是一条可垂直走的路。</text>
+  </g>
+  <text x="100" y="915" fill="#536c5a" font-family="Microsoft YaHei, sans-serif" font-size="18">地图约 60 × 40 米　·　示意格子 2 × 2 米　·　高度差每层约 4 米</text>
+  <text x="100" y="949" fill="#718575" font-family="Microsoft YaHei, sans-serif" font-size="16">桥和高台局部半透明，仅为了看清下层；实际游戏的空间切换和遮挡仍待设计。</text>
+  <text x="1530" y="982" text-anchor="end" fill="#718575" font-family="Microsoft YaHei, sans-serif" font-size="16">1–4 为候选物资点；尺寸、路线和画风均未定</text>
+</svg>

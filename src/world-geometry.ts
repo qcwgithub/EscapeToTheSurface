@@ -1,4 +1,4 @@
-import type { Point, WallSegment } from './world-types';
+import type { PlatformConfig, Point, WallSegment } from './world-types';
 
 interface ObstacleArea {
   positions: Point[];
@@ -15,13 +15,19 @@ export interface WorldGeometryOptions {
   houses: Point[];
   houseWidth: number;
   houseDepth: number;
+  platform: PlatformConfig;
 }
 
 export class WorldGeometry {
   private readonly radius = 0.30;
   private readonly pathStep = 0.5;
+  private readonly stepRise: number;
+  private readonly sightBlockers: Array<{ a: Point; b: Point }>;
 
-  constructor(private readonly options: WorldGeometryOptions) {}
+  constructor(private readonly options: WorldGeometryOptions) {
+    this.stepRise = options.platform.height / options.platform.southStairs.steps;
+    this.sightBlockers = this.createSightBlockers();
+  }
 
   centerOfCell(x: number, z: number): Point {
     return {
@@ -62,12 +68,37 @@ export class WorldGeometry {
     return true;
   }
 
+  groundHeight(x: number, z: number): number {
+    const { position, width, depth, height, southStairs } = this.options.platform;
+    const southEdge = position.z + depth / 2;
+    const distanceFromSouthEdge = southEdge - z;
+    if (Math.abs(x - position.x) <= southStairs.width / 2 &&
+        distanceFromSouthEdge >= 0 &&
+        distanceFromSouthEdge < southStairs.steps * southStairs.stepDepth) {
+      const step = Math.floor(distanceFromSouthEdge / southStairs.stepDepth);
+      return height * (step + 1) / southStairs.steps;
+    }
+
+    if (Math.abs(x - position.x) <= width / 2 &&
+        Math.abs(z - position.z) <= depth / 2) return height;
+
+    return 0;
+  }
+
+  canTraverse(from: Point, to: Point): boolean {
+    return this.canOccupy(to.x, to.z) &&
+      Math.abs(this.groundHeight(to.x, to.z) - this.groundHeight(from.x, from.z)) <= this.stepRise + 1e-6;
+  }
+
   isSegmentClear(from: Point, to: Point): boolean {
     const distance = Math.hypot(to.x - from.x, to.z - from.z);
     const steps = Math.max(1, Math.ceil(distance / 0.1));
+    let previous = from;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
-      if (!this.canOccupy(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t)) return false;
+      const current = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t };
+      if (!this.canTraverse(previous, current)) return false;
+      previous = current;
     }
     return true;
   }
@@ -85,6 +116,20 @@ export class WorldGeometry {
         Math.abs(x - position.x) <= houseWidth / 2 && Math.abs(z - position.z) <= houseDepth / 2)) return false;
     }
     return true;
+  }
+
+  visibilityPolygon(origin: Point, maxDistance: number): Point[] {
+    const angles: number[] = [];
+    const sampleCount = 128;
+    for (let i = 0; i < sampleCount; i++) angles.push(i * Math.PI * 2 / sampleCount);
+    for (const { a, b } of this.sightBlockers) {
+      for (const point of [a, b]) {
+        const angle = Math.atan2(point.z - origin.z, point.x - origin.x);
+        angles.push(angle - 0.0001, angle, angle + 0.0001);
+      }
+    }
+    angles.sort((a, b) => a - b);
+    return angles.map(angle => this.castSightRay(origin, angle, maxDistance));
   }
 
   findPath(from: Point, target: Point): Point[] {
@@ -168,5 +213,56 @@ export class WorldGeometry {
       }
     }
     return true;
+  }
+
+  private createSightBlockers(): Array<{ a: Point; b: Point }> {
+    const blockers: Array<{ a: Point; b: Point }> = [];
+    for (const wall of this.options.walls) {
+      const dx = wall.b.x - wall.a.x, dz = wall.b.z - wall.a.z;
+      const halfThickness = this.options.wallThickness / 2;
+      const normalX = -dz / Math.hypot(dx, dz) * halfThickness;
+      const normalZ = dx / Math.hypot(dx, dz) * halfThickness;
+      const corners = [
+        { x: wall.a.x + normalX, z: wall.a.z + normalZ },
+        { x: wall.b.x + normalX, z: wall.b.z + normalZ },
+        { x: wall.b.x - normalX, z: wall.b.z - normalZ },
+        { x: wall.a.x - normalX, z: wall.a.z - normalZ }
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        blockers.push({ a: corners[i], b: corners[(i + 1) % corners.length] });
+      }
+    }
+    for (const house of this.options.houses) {
+      const halfWidth = this.options.houseWidth / 2, halfDepth = this.options.houseDepth / 2;
+      const corners = [
+        { x: house.x - halfWidth, z: house.z - halfDepth },
+        { x: house.x + halfWidth, z: house.z - halfDepth },
+        { x: house.x + halfWidth, z: house.z + halfDepth },
+        { x: house.x - halfWidth, z: house.z + halfDepth }
+      ];
+      for (let i = 0; i < corners.length; i++) {
+        blockers.push({ a: corners[i], b: corners[(i + 1) % corners.length] });
+      }
+    }
+    return blockers;
+  }
+
+  private castSightRay(
+    origin: Point,
+    angle: number,
+    maxDistance: number
+  ): Point {
+    const rayX = Math.cos(angle), rayZ = Math.sin(angle);
+    let nearest = maxDistance;
+    for (const { a, b } of this.sightBlockers) {
+      const segmentX = b.x - a.x, segmentZ = b.z - a.z;
+      const offsetX = a.x - origin.x, offsetZ = a.z - origin.z;
+      const denominator = rayX * segmentZ - rayZ * segmentX;
+      if (Math.abs(denominator) < 1e-9) continue;
+      const distance = (offsetX * segmentZ - offsetZ * segmentX) / denominator;
+      const position = (offsetX * rayZ - offsetZ * rayX) / denominator;
+      if (distance >= 0 && distance < nearest && position >= 0 && position <= 1) nearest = distance;
+    }
+    return { x: origin.x + rayX * nearest, z: origin.z + rayZ * nearest };
   }
 }

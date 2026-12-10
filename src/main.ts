@@ -18,6 +18,7 @@ import type {
   HousePrefab,
   MapConfig,
   PlayerPrefab,
+  PlatformConfig,
   Point,
   WallPrefab,
   WallSegment
@@ -73,6 +74,12 @@ import type {
     Array.isArray(map.walls) && map.walls.every(w => w && validPoint(w.a) && validPoint(w.b) &&
       (w.a.x !== w.b.x || w.a.z !== w.b.z)) &&
     Array.isArray(map.objects) && map.objects.every(o => o && ['house', 'crate'].includes(o.prefab) && validPoint(o.position)) &&
+    map.platform && validPoint(map.platform.position) && map.platform.southStairs &&
+    [map.platform.width, map.platform.depth, map.platform.height,
+      map.platform.southStairs.width, map.platform.southStairs.stepDepth].every(positive) &&
+    Number.isInteger(map.platform.southStairs.steps) && map.platform.southStairs.steps > 0 &&
+    map.platform.southStairs.width <= map.platform.width &&
+    map.platform.southStairs.steps * map.platform.southStairs.stepDepth <= map.platform.depth &&
     map.patrol && Array.isArray(map.patrol.points) && map.patrol.points.length > 0 && map.patrol.points.every(validPoint) &&
     positive(prefabs.wall.height) && positive(prefabs.wall.thickness) && positive(prefabs.player.speed) &&
     positive(prefabs.crate.width) && positive(prefabs.crate.depth) && positive(prefabs.crate.height) &&
@@ -109,6 +116,7 @@ import type {
   const walls = map.walls.map(wall => ({ a: toScene(wall.a), b: toScene(wall.b) }));
   const crates: Point[] = map.objects.filter(object => object.prefab === 'crate').map(object => toScene(object.position));
   const houses: Point[] = map.objects.filter(object => object.prefab === 'house').map(object => toScene(object.position));
+  const platform: PlatformConfig = { ...map.platform, position: toScene(map.platform.position) };
   const geometry = new WorldGeometry({
     rows,
     tileSize: tile,
@@ -120,7 +128,8 @@ import type {
     ],
     houses,
     houseWidth: prefabs.house.width,
-    houseDepth: prefabs.house.depth
+    houseDepth: prefabs.house.depth,
+    platform
   });
   const length = 120;
   const keys = new Set();
@@ -135,6 +144,17 @@ import type {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
+  const visibilityMask = document.createElement('canvas');
+  visibilityMask.className = 'visibility-mask';
+  visibilityMask.setAttribute('aria-hidden', 'true');
+  view.append(visibilityMask);
+  const visibilityContext = visibilityMask.getContext('2d');
+  if (!visibilityContext) throw new Error('Unable to create the player visibility mask.');
+  const maskContext: CanvasRenderingContext2D = visibilityContext;
+  const visibilityShape = document.createElement('canvas');
+  const visibilityShapeContext = visibilityShape.getContext('2d');
+  if (!visibilityShapeContext) throw new Error('Unable to create the player visibility shape.');
+  const maskShapeContext: CanvasRenderingContext2D = visibilityShapeContext;
 
   const assetError = requireElement<HTMLParagraphElement>('#asset-error');
   const textureLoader = new THREE.TextureLoader();
@@ -200,6 +220,59 @@ import type {
     wall.updateMatrixWorld();
     visualObstacles.push(wall);
     if (dz === 0) horizontalWalls.push(wall);
+  }
+  const terrainBoxMaterials = [
+    wallMaterial, wallMaterial, floorMaterial, wallMaterial, wallMaterial, wallMaterial
+  ];
+  function addTerrainBox(width: number, height: number, depth: number, x: number, y: number, z: number): void {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
+      terrainBoxMaterials
+    );
+    box.position.set(x, y, z);
+    scene.add(box);
+    box.updateMatrixWorld();
+    visualObstacles.push(box);
+  }
+  const platformSouthEdge = platform.position.z + platform.depth / 2;
+  const stairRise = platform.height / platform.southStairs.steps;
+  const stairRun = platform.southStairs.steps * platform.southStairs.stepDepth;
+  const sideWidth = (platform.width - platform.southStairs.width) / 2;
+  if (sideWidth > 0) {
+    for (const side of [-1, 1]) {
+      addTerrainBox(
+        sideWidth,
+        platform.height,
+        platform.depth,
+        platform.position.x + side * (platform.southStairs.width / 2 + sideWidth / 2),
+        platform.height / 2,
+        platform.position.z
+      );
+    }
+  }
+  const northEdge = platform.position.z - platform.depth / 2;
+  const stairTopEdge = platformSouthEdge - stairRun;
+  const landingDepth = stairTopEdge - northEdge;
+  if (landingDepth > 0) {
+    addTerrainBox(
+      platform.width,
+      platform.height,
+      landingDepth,
+      platform.position.x,
+      platform.height / 2,
+      (northEdge + stairTopEdge) / 2
+    );
+  }
+  for (let i = 0; i < platform.southStairs.steps; i++) {
+    const treadHeight = stairRise * (i + 1);
+    addTerrainBox(
+      platform.southStairs.width,
+      treadHeight,
+      platform.southStairs.stepDepth,
+      platform.position.x,
+      treadHeight / 2,
+      platformSouthEdge - platform.southStairs.stepDepth * (i + 0.5)
+    );
   }
   const { width: crateWidth, depth: crateDepth, height: crateHeight } = prefabs.crate;
   for (const cratePosition of crates) {
@@ -327,6 +400,7 @@ import type {
   const guardScreen = new THREE.Vector3();
   const guardAlertScreen = new THREE.Vector3();
   const cameraOffset = new THREE.Vector3();
+  const visibilityScreenPoint = new THREE.Vector3();
   function updateWallOpacity() {
     camera.getWorldDirection(wallRayDirection).negate();
     wallRay.far = camera.position.distanceTo(player.position);
@@ -348,7 +422,8 @@ import type {
   }
   function updateGuardMarker() {
     guardMarker.hidden = true;
-    if (!guard.visible) return;
+    if (!guard.visible ||
+        !geometry.hasLineOfSight(player.position, guard.position, Number.POSITIVE_INFINITY)) return;
     guardPoint.set(guard.position.x, guard.position.y + 0.9, guard.position.z);
     guardScreen.copy(guardPoint).project(camera);
     if (Math.abs(guardScreen.x) > 1 || Math.abs(guardScreen.y) > 1 || Math.abs(guardScreen.z) > 1) return;
@@ -363,6 +438,7 @@ import type {
   function updateGuardAlert() {
     guardAlert.hidden = true;
     if (state !== 'playing' || !guard.visible ||
+        !geometry.hasLineOfSight(player.position, guard.position, Number.POSITIVE_INFINITY) ||
         (guard.alertMode !== GuardMode.React && guard.alertMode !== GuardMode.Chase &&
           guard.alertMode !== GuardMode.Investigate && guard.alertMode !== GuardMode.Search)) return;
     guardAlertScreen.set(guard.position.x, guard.position.y + 2.1, guard.position.z).project(camera);
@@ -383,6 +459,53 @@ import type {
       guardAlertFill.style.clipPath = `inset(${guard.alertProgress * 100}% 0 0 0)`;
     }
     guardAlert.hidden = false;
+  }
+  function updateVisibilityMask() {
+    const width = view.clientWidth, height = view.clientHeight;
+    const pixelRatio = renderer.getPixelRatio();
+    const bufferWidth = Math.round(width * pixelRatio), bufferHeight = Math.round(height * pixelRatio);
+    if (visibilityMask.width !== bufferWidth || visibilityMask.height !== bufferHeight) {
+      visibilityMask.width = bufferWidth;
+      visibilityMask.height = bufferHeight;
+      visibilityShape.width = bufferWidth;
+      visibilityShape.height = bufferHeight;
+    }
+    maskContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    maskContext.globalCompositeOperation = 'source-over';
+    maskContext.clearRect(0, 0, width, height);
+    maskContext.fillStyle = '#0b100e';
+    maskContext.fillRect(0, 0, width, height);
+    const maxDistance = Math.hypot(rows[0].length * tile, rows.length * tile);
+    const polygon = geometry.visibilityPolygon(player.position, maxDistance);
+    maskShapeContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    maskShapeContext.globalCompositeOperation = 'source-over';
+    maskShapeContext.clearRect(0, 0, width, height);
+    maskShapeContext.fillStyle = '#fff';
+    maskShapeContext.beginPath();
+    polygon.forEach((point, index) => {
+      visibilityScreenPoint.set(point.x, player.position.y + 0.05, point.z).project(camera);
+      const x = (visibilityScreenPoint.x + 1) * width / 2;
+      const y = (1 - visibilityScreenPoint.y) * height / 2;
+      if (index === 0) maskShapeContext.moveTo(x, y);
+      else maskShapeContext.lineTo(x, y);
+    });
+    maskShapeContext.closePath();
+    maskShapeContext.fill();
+    maskContext.globalCompositeOperation = 'destination-out';
+    maskContext.filter = 'blur(6px)';
+    maskContext.drawImage(visibilityShape, 0, 0, bufferWidth, bufferHeight, 0, 0, width, height);
+    maskContext.filter = 'none';
+    visibilityScreenPoint.set(player.position.x, player.position.y + 0.9, player.position.z).project(camera);
+    maskContext.beginPath();
+    maskContext.arc(
+      (visibilityScreenPoint.x + 1) * width / 2,
+      (1 - visibilityScreenPoint.y) * height / 2,
+      32,
+      0,
+      Math.PI * 2
+    );
+    maskContext.fill();
+    maskContext.globalCompositeOperation = 'source-over';
   }
   function resize() {
     const width = view.clientWidth, height = view.clientHeight;
@@ -413,10 +536,11 @@ import type {
       }
     }
     updateCoordinates();
-    camera.position.set(player.position.x, 16, player.position.z + 16);
-    camera.lookAt(player.position.x, 0, player.position.z);
+    camera.position.set(player.position.x, player.position.y + 16, player.position.z + 16);
+    camera.lookAt(player.position.x, player.position.y, player.position.z);
     camera.updateMatrixWorld();
     updateWallOpacity();
+    updateVisibilityMask();
     updateGuardMarker();
     updateGuardAlert();
     renderer.render(scene, camera);

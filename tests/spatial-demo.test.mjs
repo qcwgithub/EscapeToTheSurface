@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createSpatialWorld, isInsideHouse, movementSettings } from '../src/spatial-demo-geometry.ts';
+import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
+
+const solids = createSpatialWorld();
+const move = (position, dx, dz) => movePlayer(solids, position, dx, dz, movementSettings);
+const sight = (from, to) => hasSight(solids, from, to, 1.45, 1.45);
+
+test('elevator carries a player up, permits walking off, then descends independently', () => {
+  const world = createSpatialWorld();
+  const elevator = world.find(s => s.id === 'elevator');
+  assert.ok(elevator);
+  let player = movePlayer(world, { x: -12.8, y: 0, z: 6.3 }, 1, 0, movementSettings);
+  assert.equal(player.y, 0.2);
+  let moved = movePlatform(world, elevator, player, { x: 0, y: 1.4, z: 0 }, movementSettings);
+  assert.ok(Math.abs(moved.position.y - 1.6) < 1e-6);
+  player = movePlayer(world, moved.position, 0.8, 0, movementSettings);
+  moved = movePlatform(world, elevator, player, { x: 0, y: 1.4, z: 0 }, movementSettings);
+  assert.ok(Math.abs(moved.position.y - 3) < 1e-6);
+  player = movePlayer(world, moved.position, 2.4, 0, movementSettings);
+  assert.ok(player.x > -9);
+  assert.ok(Math.abs(player.y - 3) < 1e-6);
+  moved = movePlatform(world, elevator, player, { x: 0, y: -2.8, z: 0 }, movementSettings);
+  assert.ok(Math.abs(elevator.max.y - 0.2) < 1e-6);
+  assert.deepEqual(moved.position, player);
+});
+
+test('rail carries the player horizontally and permits boarding and disembarking', () => {
+  const world = createSpatialWorld();
+  const rail = world.find(s => s.id === 'rail-platform');
+  assert.ok(rail);
+  let player = movePlayer(world, { x: -7.5, y: 3, z: 9.1 }, 2, 0, movementSettings);
+  assert.ok(player.x > rail.min.x);
+  let moved = movePlatform(world, rail, player, { x: 4.5, y: 0, z: 0 }, movementSettings);
+  assert.ok(Math.abs(moved.position.x - (player.x + 4.5)) < 1e-6);
+  assert.equal(moved.position.y, 3);
+  player = movePlayer(world, moved.position, 3, 0, movementSettings);
+  assert.ok(player.x > 1);
+  assert.equal(player.y, 3);
+  moved = movePlatform(world, rail, player, { x: -4.5, y: 0, z: 0 }, movementSettings);
+  assert.deepEqual(moved.position, player);
+});
+
+function testBox(minX, minY, minZ, maxX, maxY, maxZ, walkable = false) {
+  return { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ }, walkable };
+}
+
+test('platform stops when a rider would hit a wall, then resumes when it is clear', () => {
+  const platform = testBox(0, 0, 0, 1, 0.2, 1, true);
+  const wall = testBox(2, 0, 0, 2.1, 3, 1);
+  const world = [platform, wall];
+  const moved = movePlatform(world, platform, { x: 0.8, y: 0.2, z: 0.5 },
+    { x: 2, y: 0, z: 0 }, movementSettings);
+  assert.ok(moved.displacement.x > 0.5 && moved.displacement.x < 1);
+  assert.ok(moved.position.x + movementSettings.radius <= wall.min.x + 1e-6);
+  world.pop();
+  const resumed = movePlatform(world, platform, moved.position, { x: 1, y: 0, z: 0 }, movementSettings);
+  assert.ok(Math.abs(resumed.displacement.x - 1) < 1e-6);
+});
+
+test('elevator stops before crushing its passenger against a ceiling', () => {
+  const platform = testBox(0, 0, 0, 1, 0.2, 1, true);
+  const ceiling = testBox(0, 2.6, 0, 1, 2.7, 1);
+  const moved = movePlatform([platform, ceiling], platform, { x: 0.5, y: 0.2, z: 0.5 },
+    { x: 0, y: 2, z: 0 }, movementSettings);
+  assert.ok(moved.displacement.y > 0.5 && moved.displacement.y < 0.7);
+  assert.ok(moved.position.y + movementSettings.height <= ceiling.min.y + 1e-6);
+});
+
+test('moving platforms stop at obstacles and do not push non-riders', () => {
+  const rail = testBox(0, 0, 0, 1, 0.2, 1, true);
+  const wall = testBox(2, 0, 0, 2.01, 2, 1);
+  const stopped = movePlatform([rail, wall], rail, { x: -5, y: 0, z: -5 },
+    { x: 3, y: 0, z: 0 }, movementSettings);
+  assert.ok(stopped.displacement.x > 0.9 && stopped.displacement.x <= 1 + 1e-6);
+  assert.ok(rail.max.x <= wall.min.x + 1e-6);
+
+  const platform = testBox(0, 0, 0, 1, 0.2, 1, true);
+  const player = { x: 2, y: 0, z: 0.5 };
+  const moved = movePlatform([platform], platform, player, { x: 3, y: 0, z: 0 }, movementSettings);
+  assert.ok(moved.displacement.x > 0 && moved.displacement.x < 1);
+  assert.ok(platform.max.x <= player.x - movementSettings.radius + 1e-6);
+  assert.deepEqual(moved.position, player);
+
+  const elevator = testBox(0, 1, 0, 1, 1.2, 1, true);
+  const underneath = { x: 0.5, y: 0, z: 0.5 };
+  const blocked = movePlatform([elevator], elevator, underneath, { x: 0, y: -1, z: 0 }, movementSettings);
+  assert.equal(blocked.displacement.y, 0);
+});
+
+test('moving platforms respect polygon edges and update line of sight', () => {
+  const platform = testBox(2.1, 0, -0.9, 2.3, 1, -0.7, true);
+  const diamond = {
+    ...testBox(2, 0, -1, 4, 2, 1),
+    footprint: [{ x: 2, z: 0 }, { x: 3, z: -1 }, { x: 4, z: 0 }, { x: 3, z: 1 }]
+  };
+  const moved = movePlatform([platform, diamond], platform, { x: -5, y: 0, z: -5 },
+    { x: 0.2, y: 0, z: 0 }, movementSettings);
+  assert.ok(Math.abs(moved.displacement.x - 0.2) < 1e-6);
+
+  const blocker = testBox(0, 0, 2, 1, 2.5, 3, true);
+  const from = { x: -1, y: 1, z: 0 }, to = { x: 2, y: 1, z: 0 };
+  assert.equal(hasSight([blocker], from, to, 0, 0), true);
+  movePlatform([blocker], blocker, { x: -5, y: 0, z: -5 }, { x: 0, y: 0, z: -2.5 }, movementSettings);
+  assert.equal(hasSight([blocker], from, to, 0, 0), false);
+});
+
+test('both hexagonal platforms project their four diagonal edges at 45 degrees', () => {
+  for (const id of ['hex-platform', 'hex-upper']) {
+    const hex = solids.find(s => s.id === id);
+    assert.ok(hex?.footprint);
+    assert.equal(hex.footprint.length, 6);
+    let diagonalCount = 0;
+    for (let i = 0; i < hex.footprint.length; i++) {
+      const a = hex.footprint[i], b = hex.footprint[(i + 1) % hex.footprint.length];
+      const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z);
+      if (dx > 1e-6 && dz > 1e-6) {
+        diagonalCount++;
+        assert.ok(Math.abs(dx - dz * Math.SQRT1_2) < 1e-6);
+      }
+    }
+    assert.equal(diagonalCount, 4);
+  }
+});
+
+test('hexagonal platform can be climbed and descended smoothly by its stairs', () => {
+  let player = move({ x: -0.8, y: 0, z: 7.65 }, 3.2, 0);
+  assert.ok(Math.abs(player.y - 0.75) < 1e-6);
+  player = move(player, 2.3, 0);
+  assert.ok(Math.abs(player.x - 4.7) < 1e-6);
+  assert.equal(player.y, 1.5);
+  player = move(player, -5.5, 0);
+  assert.ok(Math.abs(player.x + 0.8) < 1e-6);
+  assert.equal(player.y, 0);
+});
+
+test('hexagonal platform collision follows its diagonal edges, not its bounding box', () => {
+  const emptyCorner = move({ x: 4.6, y: 0, z: 3.8 }, 0.6, 0);
+  assert.ok(Math.abs(emptyCorner.x - 5.2) < 1e-6);
+  const blocked = move({ x: 7.8, y: 0, z: 3.2 }, 0, 2);
+  assert.ok(blocked.z > 3.2 && blocked.z < 4.65);
+  assert.equal(blocked.y, 0);
+});
+
+test('hexagonal sight follows diagonal edges for either polygon winding', () => {
+  const hex = solids.find(s => s.id === 'hex-platform');
+  assert.ok(hex?.footprint);
+  const reverse = { ...hex, footprint: [...hex.footprint].reverse() };
+  for (const platform of [hex, reverse]) {
+    assert.equal(containsFootprint(platform, 7, 8.4), true);
+    assert.equal(containsFootprint(platform, 4.6, 3.8), false);
+    assert.equal(hasSight([platform], { x: 4.6, y: 1, z: 3.8 }, { x: 5.2, y: 1, z: 3.8 }, 0, 0), true);
+    assert.equal(hasSight([platform], { x: 7.8, y: 1, z: 3.2 }, { x: 7.8, y: 1, z: 5 }, 0, 0), false);
+    assert.equal(hasSight([platform], { x: 7.8, y: 2, z: 3.2 }, { x: 7.8, y: 2, z: 5 }, 0, 0), true);
+  }
+});
+
+test('smaller upper hexagon rests entirely on the lower hexagon', () => {
+  const lower = solids.find(s => s.id === 'hex-platform');
+  const upper = solids.find(s => s.id === 'hex-upper');
+  assert.ok(lower?.footprint && upper?.footprint);
+  assert.equal(upper.min.y, lower.max.y);
+  assert.ok(upper.footprint.every(point => containsFootprint(lower, point.x, point.z)));
+  assert.ok(upper.max.x - upper.min.x < lower.max.x - lower.min.x);
+  assert.ok(upper.max.z - upper.min.z < lower.max.z - lower.min.z);
+});
+
+test('both hexagonal levels are reachable and their stairs descend smoothly', () => {
+  let player = move({ x: -0.8, y: 0, z: 7.65 }, 5.5, 0);
+  assert.ok(Math.abs(player.x - 4.7) < 1e-6);
+  assert.equal(player.y, 1.5);
+  player = move(player, 0, 1.2);
+  assert.ok(Math.abs(player.z - 8.85) < 1e-6);
+  player = move(player, 1.05, 0);
+  assert.ok(Math.abs(player.x - 5.75) < 1e-6);
+  assert.ok(Math.abs(player.y - 2) < 1e-6);
+  player = move(player, 1.75, 0);
+  assert.ok(Math.abs(player.x - 7.5) < 1e-6);
+  assert.equal(player.y, 2.5);
+  player = move(player, -2.8, 0);
+  assert.ok(Math.abs(player.x - 4.7) < 1e-6);
+  assert.equal(player.y, 1.5);
+  player = move(player, 0, -1.2);
+  player = move(player, -5.5, 0);
+  assert.ok(Math.abs(player.x + 0.8) < 1e-6);
+  assert.equal(player.y, 0);
+});
+
+test('upper hexagon blocks movement and sight along its actual sides', () => {
+  const blocked = move({ x: 7.5, y: 1.5, z: 6 }, 0, 2);
+  assert.ok(blocked.z < 6.1);
+  assert.equal(blocked.y, 1.5);
+  const from = { x: 7.5, y: 2, z: 5.6 };
+  const to = { x: 7.5, y: 2, z: 8 };
+  assert.equal(hasSight(solids, from, to, 0, 0), false);
+  assert.equal(hasSight(solids, { ...from, y: 2.7 }, { ...to, y: 2.7 }, 0, 0), true);
+});
+
+test('ground, bridge and upper platform overlap at three heights', () => {
+  const heights = solids
+    .filter(s => s.walkable && s.min.x <= 0 && s.max.x >= 0 && s.min.z <= 0 && s.max.z >= 0)
+    .map(s => s.max.y)
+    .sort((a, b) => a - b);
+  assert.deepEqual(heights, [0, 3, 6]);
+});
+
+test('both staircases connect the ground and upper platform in both directions', () => {
+  let player = move({ x: -12, y: 0, z: 0 }, 12, 0);
+  assert.ok(Math.abs(player.x) < 0.01);
+  assert.equal(player.y, 6);
+  player = move(player, -12, 0);
+  assert.ok(Math.abs(player.x + 12) < 0.01);
+  assert.equal(player.y, 0);
+  player = move({ x: 12, y: 0, z: 0 }, -12, 0);
+  assert.ok(Math.abs(player.x) < 0.01);
+  assert.equal(player.y, 6);
+  player = move(player, 12, 0);
+  assert.ok(Math.abs(player.x - 12) < 0.01);
+  assert.equal(player.y, 0);
+});
+
+test('all slopes change height continuously in both directions', () => {
+  for (const [startX, baseY, direction] of [[-11, 0, 1], [11, 0, -1], [-6.5, 3, 1], [6.5, 3, -1]]) {
+    let player = { x: startX, y: baseY, z: 0 };
+    for (let i = 1; i <= 90; i++) {
+      player = move(player, direction * 0.04, 0);
+      assert.ok(Math.abs(player.x - (startX + direction * i * 0.04)) < 1e-6);
+      assert.ok(Math.abs(player.y - (baseY + i * 0.03)) < 1e-6);
+    }
+    for (let i = 89; i >= 0; i--) {
+      player = move(player, -direction * 0.04, 0);
+      assert.ok(Math.abs(player.x - (startX + direction * i * 0.04)) < 1e-6);
+      assert.ok(Math.abs(player.y - (baseY + i * 0.03)) < 1e-6);
+    }
+  }
+});
+
+test('slopes block entry through their sides but allow travel underneath elevated slopes', () => {
+  const blocked = move({ x: -9, y: 0, z: -2 }, 0, 2);
+  assert.ok(blocked.z < -1);
+  assert.equal(blocked.y, 0);
+  const underneath = move({ x: -6, y: 0, z: 0 }, 3, 0);
+  assert.ok(Math.abs(underneath.x + 3) < 1e-6);
+  assert.equal(underneath.y, 0);
+});
+
+test('walking under overlapping platforms stays on the ground', () => {
+  const player = move({ x: 0, y: 0, z: 4 }, 0, -8);
+  assert.ok(Math.abs(player.z + 4) < 0.01);
+  assert.equal(player.y, 0);
+});
+
+test('floors block sight between levels but not along the same unobstructed level', () => {
+  const ground = { x: 0, y: 0, z: 0 };
+  const bridge = { x: 0, y: 3, z: 0 };
+  const upper = { x: 0, y: 6, z: 0 };
+  assert.equal(sight(ground, bridge), false);
+  assert.equal(sight(bridge, upper), false);
+  assert.equal(sight({ x: -4, y: 3, z: 2 }, { x: 4, y: 3, z: 2 }), true);
+});
+
+test('sight passes above a slope but is blocked by its solid volume', () => {
+  assert.equal(hasSight(solids, { x: -10.5, y: 2, z: 0 }, { x: -9.5, y: 2, z: 0 }, 0, 0), true);
+  assert.equal(hasSight(solids, { x: -10.5, y: 0.7, z: 0 }, { x: -9.5, y: 0.7, z: 0 }, 0, 0), false);
+  assert.equal(hasSight(solids, { x: 9.5, y: 2, z: 0 }, { x: 10.5, y: 2, z: 0 }, 0, 0), true);
+  assert.equal(hasSight(solids, { x: 9.5, y: 0.7, z: 0 }, { x: 10.5, y: 0.7, z: 0 }, 0, 0), false);
+});
+
+test('house entrance is passable and its front wall blocks sight', () => {
+  const player = move({ x: 9.9, y: 0, z: -3.8 }, 0, -2);
+  assert.equal(isInsideHouse(player), true);
+  assert.equal(sight({ x: 8, y: 0, z: -6 }, { x: 8, y: 0, z: -3 }), false);
+  assert.equal(sight({ x: 9.9, y: 0, z: -6 }, { x: 9.9, y: 0, z: -3 }), true);
+});
