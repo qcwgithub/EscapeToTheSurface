@@ -9,7 +9,7 @@ export class SpatialGuard {
   position: Position3;
   mode: SpatialGuardMode = 'patrol';
   status = '守卫巡逻中';
-  private readonly config: SpatialDemoMap['guard'];
+  private readonly config: NonNullable<SpatialDemoMap['guard']>;
   private readonly solids: readonly Solid[];
   private readonly moving: readonly Solid[];
   private readonly settings: MovementSettings;
@@ -28,7 +28,7 @@ export class SpatialGuard {
 
   constructor(
     solids: readonly Solid[], moving: readonly Solid[], settings: MovementSettings,
-    config: SpatialDemoMap['guard'], playerEyeHeight: number
+    config: NonNullable<SpatialDemoMap['guard']>, playerEyeHeight: number
   ) {
     this.solids = solids;
     this.moving = moving;

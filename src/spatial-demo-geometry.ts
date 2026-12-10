@@ -27,11 +27,17 @@ export interface DemoArea {
   maxY: number;
 }
 
+export interface DemoExit {
+  label: string;
+  position: Position3;
+  radius: number;
+}
+
 export interface SpatialDemoMap {
   name: string;
   visual: string;
   movement: MovementSettings & { speed: number; eyeHeight: number };
-  guard: {
+  guard?: {
     position: Position3;
     eyeHeight: number;
     speed: number;
@@ -41,7 +47,15 @@ export interface SpatialDemoMap {
     catchDistance: number;
     patrol: Position3[];
   };
-  game: { timeLimit: number; exit: { label: string; position: Position3; radius: number } };
+  game: {
+    timeLimit: number;
+    exit: DemoExit;
+    collect?: never;
+  } | {
+    collect: { target: number; radius: number; positions: Position3[] };
+    timeLimit?: never;
+    exit?: DemoExit;
+  };
   solids: SolidDefinition[];
   movingPlatforms: { solid: string; axis: string; end: number; speed: number; wait: number }[];
   areas: DemoArea[];
@@ -100,16 +114,35 @@ function createSolid(definition: SolidDefinition): DemoSolid {
 
 export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
   const { movement, guard } = map;
-  if (!map.name || !map.visual || ![movement.radius, movement.height, movement.maxStep, movement.speed, movement.eyeHeight,
-    guard.eyeHeight, guard.speed, guard.sightDistance, guard.catchDistance, map.game.timeLimit,
-    map.game.exit.radius].every(value => Number.isFinite(value) && value > 0) ||
-    !isPosition(guard.position) || !map.game.exit.label || !isPosition(map.game.exit.position) ||
-    !Number.isFinite(guard.alertness) || guard.alertness < 0 || guard.alertness > 10 ||
-    !Number.isFinite(guard.memoryDuration) || guard.memoryDuration < 0 ||
-    !Array.isArray(guard.patrol) || guard.patrol.length === 0 || !guard.patrol.every(isPosition) ||
+  if (!map.name || !map.visual ||
+    ![movement.radius, movement.height, movement.maxStep, movement.speed, movement.eyeHeight]
+      .every(value => Number.isFinite(value) && value > 0) ||
     !Object.values(movement.bounds).every(Number.isFinite) ||
     movement.bounds.minX >= movement.bounds.maxX || movement.bounds.minZ >= movement.bounds.maxZ) {
-    throw new Error('Invalid character movement, bounds or guard configuration');
+    throw new Error('Invalid character movement or bounds configuration');
+  }
+  if (guard !== undefined && (!guard ||
+      ![guard.eyeHeight, guard.speed, guard.sightDistance, guard.catchDistance]
+        .every(value => Number.isFinite(value) && value > 0) ||
+      !isPosition(guard.position) || !Number.isFinite(guard.alertness) ||
+      guard.alertness < 0 || guard.alertness > 10 ||
+      !Number.isFinite(guard.memoryDuration) || guard.memoryDuration < 0 ||
+      !Array.isArray(guard.patrol) || guard.patrol.length === 0 || !guard.patrol.every(isPosition))) {
+    throw new Error('Invalid guard configuration');
+  }
+  const { exit, collect, timeLimit } = map.game;
+  if (exit !== undefined && (!exit || !exit.label || !isPosition(exit.position) ||
+      !Number.isFinite(exit.radius) || exit.radius <= 0)) {
+    throw new Error('Invalid escape objective');
+  }
+  if (collect !== undefined) {
+    if (!collect || timeLimit !== undefined || !Number.isFinite(collect.radius) || collect.radius <= 0 ||
+        !Array.isArray(collect.positions) || !collect.positions.every(isPosition) ||
+        !Number.isInteger(collect.target) || collect.target <= 0 || collect.target > collect.positions.length) {
+      throw new Error('Invalid collection objective');
+    }
+  } else if (!exit || timeLimit === undefined || !Number.isFinite(timeLimit) || timeLimit <= 0) {
+    throw new Error('Invalid escape objective');
   }
   const solids = map.solids.map(createSolid);
   const byId = new Map(solids.map(solid => [solid.id, solid]));
@@ -147,12 +180,13 @@ export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
   }
   const initial = map.presets.find(preset => preset.id === map.initialPreset);
   if (!initial?.position) throw new Error('The initial preset must have a fixed position');
-  const requiredPositions: [string, Position3][] = [
-    ['player start', initial.position],
-    ['guard start', guard.position],
-    ['exit', map.game.exit.position],
-    ...guard.patrol.map((position, index): [string, Position3] => [`guard patrol ${index + 1}`, position])
-  ];
+  const requiredPositions: [string, Position3][] = [['player start', initial.position]];
+  if (guard) {
+    requiredPositions.push(['guard start', guard.position]);
+    guard.patrol.forEach((point, index) => requiredPositions.push([`guard patrol ${index + 1}`, point]));
+  }
+  if (exit) requiredPositions.push(['exit', exit.position]);
+  collect?.positions.forEach((point, index) => requiredPositions.push([`collectible ${index + 1}`, point]));
   for (const [label, point] of requiredPositions) {
     if (!standableHeights(solids, point.x, point.z, movement).some(y => Math.abs(y - point.y) < 1e-6)) {
       throw new Error(`Position is not on a walkable surface: ${label}`);

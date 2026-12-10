@@ -17,6 +17,32 @@
     select { padding: 8px 10px; border: 1px solid #718a79; border-radius: 6px; background: #16231d; color: white; font: inherit; }
     #view { width: 100%; height: min(65vh, 590px); min-height: 360px; position: relative; overflow: hidden; background: #1b2b26; border: 1px solid #405249; border-top: 0; border-radius: 0 0 9px 9px; }
     #view canvas { width: 100%; height: 100%; display: block; }
+    #game-hud { position: absolute; z-index: 1; top: 14px; left: 14px; width: min(250px, calc(100% - 28px)); padding: 14px 16px; border: 1px solid #749084; border-radius: 10px; background: linear-gradient(145deg, #172b24f2, #101d19e8); box-shadow: 0 8px 24px #0005; pointer-events: none; }
+    #game-hud[hidden], #hud-collection[hidden], #hud-timer-row[hidden], #hud-exit[hidden], #hud-navigation[hidden] { display: none; }
+    .hud-header, .hud-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .hud-header { color: #a6c4b4; font-size: 11px; letter-spacing: 0.08em; }
+    .hud-step { padding: 3px 7px; border: 1px solid #657f70; border-radius: 4px; color: #d7e8d9; letter-spacing: 0; white-space: nowrap; }
+    #hud-title { display: block; margin: 10px 0 9px; color: #f7f2db; font-size: 19px; line-height: 1.3; }
+    .hud-row { color: #b7c8bb; font-size: 13px; }
+    .hud-row strong { color: #f2d89d; font-size: 15px; font-variant-numeric: tabular-nums; }
+    #hud-progress { display: block; width: 100%; height: 6px; margin: 8px 0 10px; border: 0; border-radius: 6px; overflow: hidden; background: #405349; }
+    #hud-progress::-webkit-progress-bar { background: #405349; }
+    #hud-progress::-webkit-progress-value { background: #e6c45f; }
+    #hud-progress::-moz-progress-bar { background: #e6c45f; }
+    #hud-exit { color: #b5c5b7; font-size: 12px; }
+    #hud-exit.ready { color: #8de8c9; }
+    #hud-navigation { margin-top: 8px; }
+    #hud-navigation strong { color: #8de8c9; }
+    #hud-arrow { display: inline-block; margin-right: 5px; font-size: 18px; }
+    #hud-hint { margin: 10px 0 0; color: #d5e0d3; font-size: 13px; line-height: 1.5; }
+    .hud-controls { margin-top: 12px; padding-top: 9px; border-top: 1px solid #496052; color: #a6c0b0; font-size: 11px; }
+    @media (max-width: 600px) {
+      #game-hud { top: 8px; left: 8px; width: calc(100% - 16px); padding: 8px 10px; }
+      #hud-title { margin: 4px 0; font-size: 16px; }
+      #hud-progress { margin: 4px 0 6px; }
+      #hud-navigation { margin-top: 4px; }
+      #hud-hint, .hud-controls { display: none; }
+    }
     #message { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c1511aa; text-align: center; pointer-events: none; }
     #message[hidden], .controls[hidden] { display: none; }
     #message p { padding: 18px 26px; border: 1px solid #708878; border-radius: 10px; background: #16231dee; color: white; }
@@ -37,7 +63,7 @@
 <body>
 <main>
   <h1>逃出升天 · 立体地图</h1>
-  <p>选择地图，躲避守卫，在倒计时结束前抵达逃生点。</p>
+  <p>选择地图，完成对应的关卡目标。</p>
   <div class="menu">
     <label for="map-select">地图</label>
     <select id="map-select" aria-label="选择地图"></select>
@@ -45,25 +71,39 @@
     <button id="explore" type="button">自由观察地图</button>
   </div>
   <div class="status" id="status">
-    <span>剩余 <strong id="timer">加载中</strong></span>
-    <span>目标 <strong id="objective">加载中</strong></span>
+    <span id="timer-status">剩余 <strong id="timer">加载中</strong></span>
+    <span>目标 <strong id="objective" aria-live="polite">加载中</strong></span>
     <span>游戏状态 <strong id="game-status">准备开始</strong></span>
     <span>位置 <strong id="coordinates">加载中</strong></span>
     <span>所在层 <strong id="level">加载中</strong></span>
-    <span>守卫视线 <strong id="sight">加载中</strong></span>
+    <span id="sight-status">守卫视线 <strong id="sight">加载中</strong></span>
     <span>镜头遮挡 <strong id="occlusion">加载中</strong></span>
   </div>
   <div id="view">
+    <div id="game-hud" hidden>
+      <div class="hud-header"><span>当前任务</span><span class="hud-step" id="hud-step"></span></div>
+      <strong id="hud-title"></strong>
+      <div id="hud-collection" hidden>
+        <div class="hud-row"><span>已收集</span><strong id="hud-count"></strong></div>
+        <progress id="hud-progress" aria-label="物品收集进度"></progress>
+      </div>
+      <div class="hud-row" id="hud-timer-row" hidden><span>剩余时间</span><strong id="hud-timer"></strong></div>
+      <div id="hud-exit" hidden></div>
+      <div class="hud-row" id="hud-navigation" hidden><span>撤离方向（直线）</span><strong><span id="hud-arrow" aria-hidden="true">↑</span><span id="hud-distance"></span></strong></div>
+      <p id="hud-hint"></p>
+      <div class="hud-controls">WASD / 方向键 · 移动</div>
+    </div>
     <div id="guard-marker" hidden>守卫在镜头遮挡后</div>
     <div id="guard-alert" hidden>!</div>
     <div id="message"><p>选择地图后按回车或点击“开始”<br>也可以选择“自由观察地图”</p></div>
   </div>
   <div class="legend" id="legend"></div>
-  <p>WASD / 方向键移动；地板和墙会遮挡双方视线。电梯和轨道台自动往返，玩家可随平台移动。</p>
+  <p>WASD / 方向键移动。<span id="collect-note">接触物品即可拾取。</span></p>
   <div class="controls" id="controls" hidden>
     <span>演示定位：</span>
   </div>
-  <p class="note">自由观察模式中可使用定位按钮。守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；未实现下落或跳跃。</p>
+  <p class="note">自由观察模式中可使用定位按钮；未实现下落或跳跃。</p>
+  <p class="note" id="guard-note">地板和墙会遮挡双方视线。守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；电梯和轨道台自动往返。</p>
   <p id="error" role="alert" hidden></p>
 </main>
 <script>

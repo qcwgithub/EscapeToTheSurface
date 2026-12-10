@@ -4,7 +4,6 @@ import type { Position3 } from './spatial-geometry';
 interface SpatialVisualConfig {
   background: string;
   colors: Record<string, string>;
-  guardHeadColor: string;
   lighting: {
     sky: string; ground: string; ambientIntensity: number;
     sun: string; sunIntensity: number; sunPosition: Position3;

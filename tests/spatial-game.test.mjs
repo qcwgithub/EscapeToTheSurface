@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
+import firstLevel from '../config/first-level-map.json' with { type: 'json' };
 import { createSpatialWorld } from '../src/spatial-demo-geometry.ts';
+import { collectNearbyItems, isCollectionComplete } from '../src/spatial-collect.ts';
 import { SpatialGuard } from '../src/spatial-guard.ts';
 import { SpatialNavigation } from '../src/spatial-navigation.ts';
 import { movePlatformWithCharacters, movePlayer } from '../src/spatial-geometry.ts';
@@ -39,6 +41,60 @@ test('default escape point is reachable from the starting point', () => {
 
 test('invalid game locations are reported before the game starts', () => {
   const map = structuredClone(spatialMap);
+  map.game.exit.position.y = 100;
+  assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: exit/);
+});
+
+test('first level items are reachable and can only be collected once at the same height', () => {
+  const world = createSpatialWorld(firstLevel);
+  const { collect } = firstLevel.game;
+  const collected = new Set();
+  let position = firstLevel.presets.find(preset => preset.id === firstLevel.initialPreset).position;
+  assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius, firstLevel.movement.maxStep,
+    collected, collect.target), []);
+  const first = collect.positions[0];
+  assert.deepEqual(collectNearbyItems({ ...first, y: 1 }, collect.positions, collect.radius,
+    firstLevel.movement.maxStep, collected, collect.target), []);
+  for (const [index, item] of collect.positions.entries()) {
+    position = movePlayer(world, position, item.x - position.x, item.z - position.z, firstLevel.movement);
+    assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
+      firstLevel.movement.maxStep, collected, collect.target), [index]);
+    assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
+      firstLevel.movement.maxStep, collected, collect.target), []);
+    assert.equal(collected.size, index + 1);
+  }
+  assert.equal(collected.size, collect.target);
+  collected.clear();
+  assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
+    firstLevel.movement.maxStep, collected, collect.target), [collect.positions.length - 1]);
+  collected.clear();
+  assert.deepEqual(collectNearbyItems(position, [position, position], collect.radius,
+    firstLevel.movement.maxStep, collected, 1), [0]);
+});
+
+test('collection objectives reject unreachable items and impossible targets', () => {
+  const map = structuredClone(firstLevel);
+  map.game.collect.positions[0].y = 100;
+  assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: collectible 1/);
+  map.game.collect.positions[0].y = 0;
+  map.game.collect.target = map.game.collect.positions.length + 1;
+  assert.throws(() => createSpatialWorld(map), /Invalid collection objective/);
+});
+
+test('first level requires the items and then a reachable exit on the same level', () => {
+  const world = createSpatialWorld(firstLevel);
+  const { collect, exit } = firstLevel.game;
+  const tolerance = firstLevel.movement.maxStep;
+  assert.equal(isCollectionComplete(exit.position, 0, collect.target, exit, tolerance), false);
+  let position = collect.positions[collect.positions.length - 1];
+  assert.equal(isCollectionComplete(position, collect.target, collect.target, exit, tolerance), false);
+  assert.equal(isCollectionComplete({ ...exit.position, y: 1 }, collect.target, collect.target, exit, tolerance), false);
+  position = movePlayer(world, position, exit.position.x - position.x, exit.position.z - position.z,
+    firstLevel.movement);
+  assert.equal(isCollectionComplete(position, collect.target, collect.target, exit, tolerance), true);
+  assert.equal(isCollectionComplete(collect.positions[0], collect.target, collect.target, undefined, tolerance), true);
+
+  const map = structuredClone(firstLevel);
   map.game.exit.position.y = 100;
   assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: exit/);
 });

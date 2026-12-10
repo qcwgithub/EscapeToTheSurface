@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import minerUrl from '../assets/miner.svg';
 import { createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
+import { collectNearbyItems, isAtExit, isCollectionComplete } from './spatial-collect';
 import { SpatialGuard } from './spatial-guard';
 import { spatialMaps } from './spatial-map-catalog';
 import { containsFootprint, hasSight, movePlatformWithCharacters, movePlayer } from './spatial-geometry';
@@ -21,23 +21,49 @@ const occlusion = requireElement<HTMLElement>('#occlusion');
 const status = requireElement<HTMLElement>('#status');
 const legend = requireElement<HTMLElement>('#legend');
 const controls = requireElement<HTMLElement>('#controls');
+const gameHud = requireElement<HTMLElement>('#game-hud');
+const hudStep = requireElement<HTMLElement>('#hud-step');
+const hudTitle = requireElement<HTMLElement>('#hud-title');
+const hudCollection = requireElement<HTMLElement>('#hud-collection');
+const hudCount = requireElement<HTMLElement>('#hud-count');
+const hudProgress = requireElement<HTMLProgressElement>('#hud-progress');
+const hudTimerRow = requireElement<HTMLElement>('#hud-timer-row');
+const hudTimer = requireElement<HTMLElement>('#hud-timer');
+const hudExit = requireElement<HTMLElement>('#hud-exit');
+const hudNavigation = requireElement<HTMLElement>('#hud-navigation');
+const hudArrow = requireElement<HTMLElement>('#hud-arrow');
+const hudDistance = requireElement<HTMLElement>('#hud-distance');
+const hudHint = requireElement<HTMLElement>('#hud-hint');
 const guardMarker = requireElement<HTMLElement>('#guard-marker');
 const guardAlert = requireElement<HTMLElement>('#guard-alert');
 const mapSelect = requireElement<HTMLSelectElement>('#map-select');
 const startButton = requireElement<HTMLButtonElement>('#start');
 const exploreButton = requireElement<HTMLButtonElement>('#explore');
 const timer = requireElement<HTMLElement>('#timer');
+const timerStatus = requireElement<HTMLElement>('#timer-status');
 const objective = requireElement<HTMLElement>('#objective');
+const sightStatus = requireElement<HTMLElement>('#sight-status');
+const guardNote = requireElement<HTMLElement>('#guard-note');
+const collectNote = requireElement<HTMLElement>('#collect-note');
 const gameStatus = requireElement<HTMLElement>('#game-status');
 const message = requireElement<HTMLElement>('#message');
 const messageText = requireElement<HTMLElement>('#message p');
-const error = requireElement<HTMLElement>('#error');
 const parameters = new URLSearchParams(location.search);
-const requestedMap = parameters.get('map');
+const requestedMap = parameters.get('map') ??
+  (parameters.get('mode') === 'explore' ? 'spatial-demo-map.json' : null);
 const selectedMap = requestedMap ? spatialMaps.find(item => item.filename === requestedMap) : spatialMaps[0];
 if (!selectedMap) throw new Error(`Unknown map: ${requestedMap ?? '(none available)'}`);
 const { map: spatialMap, visual } = selectedMap;
-objective.textContent = spatialMap.game.exit.label;
+const escape = spatialMap.game.exit;
+const collection = spatialMap.game.collect;
+const timed = spatialMap.game.timeLimit !== undefined;
+timerStatus.hidden = !timed;
+hudTimerRow.hidden = !timed;
+hudCollection.hidden = !collection;
+hudExit.hidden = !collection || !escape;
+sightStatus.hidden = !spatialMap.guard;
+guardNote.hidden = !spatialMap.guard;
+collectNote.hidden = !collection;
 const movementSettings = spatialMap.movement;
 for (const item of spatialMaps) {
   const option = document.createElement('option');
@@ -196,19 +222,14 @@ for (const item of visual.legend) {
   legend.append(entry);
 }
 
-const texture = new THREE.TextureLoader().load(minerUrl, undefined, undefined, () => {
-  error.textContent = '玩家贴图加载失败，请检查 assets 目录并刷新页面。';
-  error.hidden = false;
-});
-texture.colorSpace = THREE.SRGBColorSpace;
-texture.magFilter = THREE.NearestFilter;
-texture.minFilter = THREE.NearestFilter;
 const player = new THREE.Group();
-const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), new THREE.MeshBasicMaterial({
-  map: texture, transparent: true, alphaTest: 0.2, depthWrite: true, side: THREE.DoubleSide
-}));
-sprite.position.y = 0.9;
-player.add(sprite);
+const characterGeometry = new THREE.CylinderGeometry(
+  movementSettings.radius, movementSettings.radius, movementSettings.height, 16
+);
+const playerBody = new THREE.Mesh(characterGeometry, materialFor('player'));
+playerBody.position.y = movementSettings.height / 2;
+playerBody.castShadow = true;
+player.add(playerBody);
 const playerShadow = new THREE.Mesh(
   new THREE.CircleGeometry(0.35, 20),
   new THREE.MeshBasicMaterial({ color: 0x253c32, transparent: true, opacity: 0.35, depthWrite: false })
@@ -219,27 +240,45 @@ playerShadow.position.y = 0.012;
 player.add(playerShadow);
 scene.add(player);
 
-const guard = new THREE.Group();
-const guardMaterial = new THREE.MeshStandardMaterial({ color: requireColor('guard'), roughness: 0.9 });
-const guardBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1, 10), guardMaterial);
-guardBody.position.y = 0.6;
-const guardHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.3, 12, 10),
-  new THREE.MeshStandardMaterial({ color: validateColor(visual.guardHeadColor, 'guardHeadColor') })
-);
-guardHead.position.y = 1.5;
-guard.add(guardBody, guardHead);
-guard.position.set(spatialMap.guard.position.x, spatialMap.guard.position.y, spatialMap.guard.position.z);
-scene.add(guard);
+const guard = spatialMap.guard ? new THREE.Group() : null;
+if (guard && spatialMap.guard) {
+  const guardBody = new THREE.Mesh(characterGeometry, materialFor('guard'));
+  guardBody.position.y = movementSettings.height / 2;
+  guardBody.castShadow = true;
+  guard.add(guardBody);
+  guard.position.set(spatialMap.guard.position.x, spatialMap.guard.position.y, spatialMap.guard.position.z);
+  scene.add(guard);
+}
 
-const exit = new THREE.Mesh(
-  new THREE.RingGeometry(spatialMap.game.exit.radius * 0.6, spatialMap.game.exit.radius, 32),
-  new THREE.MeshBasicMaterial({ color: requireColor('exit'), side: THREE.DoubleSide })
-);
-exit.rotation.x = -Math.PI / 2;
-exit.position.set(spatialMap.game.exit.position.x, spatialMap.game.exit.position.y + 0.02,
-  spatialMap.game.exit.position.z);
-scene.add(exit);
+let exitMarker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
+if (escape) {
+  if (collection) {
+    const outline = new THREE.Mesh(
+      new THREE.RingGeometry(escape.radius * 0.5, escape.radius * 1.1, 32),
+      new THREE.MeshBasicMaterial({ color: '#30463b', side: THREE.DoubleSide })
+    );
+    outline.rotation.x = -Math.PI / 2;
+    outline.position.set(escape.position.x, escape.position.y + 0.015, escape.position.z);
+    scene.add(outline);
+  }
+  exitMarker = new THREE.Mesh(
+    new THREE.RingGeometry(escape.radius * 0.6, escape.radius, 32),
+    new THREE.MeshBasicMaterial({ color: requireColor('exit'), side: THREE.DoubleSide })
+  );
+  exitMarker.rotation.x = -Math.PI / 2;
+  exitMarker.position.set(escape.position.x, escape.position.y + 0.02, escape.position.z);
+  scene.add(exitMarker);
+}
+
+const collected = new Set<number>();
+const collectibleMeshes = collection?.positions.map(item => {
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), materialFor('collectible'));
+  mesh.scale.y = 1.2;
+  mesh.position.set(item.x, item.y + 0.51, item.z);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  return mesh;
+}) ?? [];
 
 function platformCenter(platform: DemoSolid): Position3 {
   return {
@@ -254,7 +293,7 @@ if (!initialPreset) throw new Error('The starting position must be fixed');
 const initialPosition: Position3 = initialPreset;
 let position: Position3 = { ...initialPosition };
 let state: 'ready' | 'playing' | 'finished' | 'explore' = 'ready';
-let timeLeft = spatialMap.game.timeLimit;
+let timeLeft = spatialMap.game.timeLimit ?? 0;
 let lastFrame = 0;
 const cameraTarget = new THREE.Vector3(position.x, position.y + visual.camera.targetHeight, position.z);
 const target = new THREE.Vector3();
@@ -263,6 +302,8 @@ const ray = new THREE.Raycaster();
 const rayDirection = new THREE.Vector3();
 const rayOrigin = new THREE.Vector3();
 const guardScreen = new THREE.Vector3();
+const exitScreen = new THREE.Vector3();
+const playerScreen = new THREE.Vector3();
 const fadeMeshes = visualSolids.filter(item => item.solid.kind !== 'ground');
 const meshes = fadeMeshes.map(item => item.mesh);
 const lookup = new Map<THREE.Object3D, VisualSolid>(fadeMeshes.map(item => [item.mesh, item]));
@@ -305,8 +346,8 @@ const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(mot
     initialMin: { ...solid.min }, initialMax: { ...solid.max }, initialVisualPosition: visual.mesh.position.clone()
   };
 });
-const guardAI = new SpatialGuard(solids, movingPlatforms.map(motion => motion.solid),
-  movementSettings, spatialMap.guard, spatialMap.movement.eyeHeight);
+const guardAI = spatialMap.guard ? new SpatialGuard(solids, movingPlatforms.map(motion => motion.solid),
+  movementSettings, spatialMap.guard, spatialMap.movement.eyeHeight) : null;
 
 function visualConfigPlatformStatus(id: string): (typeof visual.platformStatuses)[number] {
   const labels = visual.platformStatuses.find(item => item.solid === id);
@@ -341,8 +382,10 @@ function updateMovingPlatforms(dt: number): void {
     const distance = Math.min(motion.speed * dt, remaining);
     const delta: Position3 = { x: 0, y: 0, z: 0 };
     delta[motion.axis] = Math.sign(targetValue - motion.solid.min[motion.axis]) * distance;
-    const moved = movePlatformWithCharacters(solids, motion.solid, [position, guardAI.position], delta, movementSettings);
-    [position, guardAI.position] = moved.positions;
+    const characters = guardAI ? [position, guardAI.position] : [position];
+    const moved = movePlatformWithCharacters(solids, motion.solid, characters, delta, movementSettings);
+    position = moved.positions[0];
+    if (guardAI) guardAI.position = moved.positions[1];
     motion.visual.mesh.position[motion.axis] += moved.displacement[motion.axis];
     motion.visual.mesh.updateMatrixWorld();
     const actual = Math.abs(moved.displacement[motion.axis]);
@@ -426,6 +469,7 @@ function updateOcclusion(dt: number): void {
 }
 
 function updateGuard(): void {
+  if (!guard || !guardAI || !spatialMap.guard) return;
   const guardPosition = guardAI.position;
   guard.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
   const visible = hasSight(solids, position, guardPosition, spatialMap.movement.eyeHeight, spatialMap.guard.eyeHeight);
@@ -471,6 +515,35 @@ function resize(): void {
 function updateTimer(): void {
   const seconds = Math.max(0, Math.ceil(timeLeft));
   timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  hudTimer.textContent = timer.textContent;
+}
+
+function updateObjective(): void {
+  if (collection) {
+    const readyToLeave = !!escape && collected.size >= collection.target;
+    objective.textContent = `收集物品 ${collected.size}/${collection.target}` +
+      (escape ? readyToLeave ? ' · 前往撤离点' : ' · 然后撤离' : '');
+    hudStep.textContent = escape ? readyToLeave ? '步骤 2 / 2' : '步骤 1 / 2' : '拾取任务';
+    hudTitle.textContent = readyToLeave ? '前往撤离点' : '寻找物品';
+    hudCount.textContent = `${collected.size} / ${collection.target}`;
+    hudProgress.max = collection.target;
+    hudProgress.value = collected.size;
+    hudHint.textContent = readyToLeave ? '抵达亮起的圆环完成撤离。' :
+      escape ? '靠近菱形物品自动拾取，集齐后前往圆环撤离点。' : '靠近菱形物品自动拾取。';
+    if (escape && exitMarker) {
+      hudExit.textContent = readyToLeave ? '撤离点已开启' : '撤离点尚未开启';
+      hudExit.classList.toggle('ready', readyToLeave);
+      hudNavigation.hidden = !readyToLeave;
+      exitMarker.material.color.set(readyToLeave ? requireColor('exit') : '#9aaba0');
+    }
+  } else if (escape) {
+    objective.textContent = escape.label;
+    hudStep.textContent = '撤离任务';
+    hudTitle.textContent = `前往${escape.label}`;
+    hudHint.textContent = guardAI ? '避开守卫，在倒计时结束前抵达目标。' : '在倒计时结束前抵达目标。';
+  } else {
+    throw new Error('Missing game objective');
+  }
 }
 
 function resetWorld(): void {
@@ -483,11 +556,26 @@ function resetWorld(): void {
     motion.wait = motion.dwell;
     motion.status.textContent = motion.stations[0];
   }
-  guardAI.reset();
+  guardAI?.reset();
   resetTo(initialPosition);
-  timeLeft = spatialMap.game.timeLimit;
+  collected.clear();
+  collectibleMeshes.forEach(mesh => { mesh.visible = true; });
+  timeLeft = spatialMap.game.timeLimit ?? 0;
   updateTimer();
+  updateObjective();
   lastFrame = performance.now();
+}
+
+function updateExitDirection(): void {
+  if (!escape || !collection || collected.size < collection.target || state !== 'playing') return;
+  exitScreen.set(escape.position.x, escape.position.y, escape.position.z).project(camera);
+  playerScreen.set(position.x, position.y, position.z).project(camera);
+  const dx = (exitScreen.x - playerScreen.x) * view.clientWidth;
+  const dy = (exitScreen.y - playerScreen.y) * view.clientHeight;
+  hudArrow.style.transform = `rotate(${Math.atan2(dx, dy)}rad)`;
+  hudDistance.textContent = `${Math.hypot(
+    escape.position.x - position.x, escape.position.y - position.y, escape.position.z - position.z
+  ).toFixed(1)} 米`;
 }
 
 function startGame(): void {
@@ -496,8 +584,9 @@ function startGame(): void {
   mapSelect.disabled = true;
   controls.hidden = true;
   message.hidden = true;
+  gameHud.hidden = false;
   startButton.textContent = '重新开始';
-  gameStatus.textContent = '守卫巡逻中';
+  gameStatus.textContent = guardAI ? '守卫巡逻中' : '收集物品';
 }
 
 function exploreMap(): void {
@@ -506,6 +595,7 @@ function exploreMap(): void {
   mapSelect.disabled = false;
   controls.hidden = false;
   message.hidden = true;
+  gameHud.hidden = true;
   startButton.textContent = '开始';
   gameStatus.textContent = '自由观察';
 }
@@ -551,7 +641,7 @@ function frame(now: number): void {
   const elapsed = lastFrame ? Math.max(0, (now - lastFrame) / 1000) : 0;
   const dt = Math.min(elapsed, 0.05);
   lastFrame = now;
-  if (state === 'playing') {
+  if (state === 'playing' && timed) {
     timeLeft = Math.max(0, timeLeft - elapsed);
     updateTimer();
     if (timeLeft <= 0) finish('时间到了，未能逃出');
@@ -564,15 +654,26 @@ function frame(now: number): void {
     if (length) position = movePlayer(solids, position, dx / length * spatialMap.movement.speed * dt,
       dz / length * spatialMap.movement.speed * dt, movementSettings);
     if (state === 'playing') {
-      const caught = guardAI.update(dt, elapsed, position);
+      const caught = guardAI?.update(dt, elapsed, position);
       if (caught) {
         finish('被守卫抓住了');
-      } else {
-        const destination = spatialMap.game.exit.position;
-        if (Math.abs(position.y - destination.y) < movementSettings.maxStep &&
-            Math.hypot(position.x - destination.x, position.z - destination.z) < spatialMap.game.exit.radius) {
-          finish('成功抵达逃生点');
+      } else if (collection) {
+        const newItems = collectNearbyItems(position, collection.positions, collection.radius,
+          movementSettings.maxStep, collected, collection.target);
+        for (const index of newItems) {
+          collectibleMeshes[index].visible = false;
+        }
+        if (newItems.length) updateObjective();
+        if (isCollectionComplete(position, collected.size, collection.target, escape, movementSettings.maxStep)) {
+          finish(escape ? '成功撤离' : '收集完成，过关');
         } else {
+          gameStatus.textContent = guardAI ? guardAI.status :
+            escape && collected.size >= collection.target ? '前往撤离点' : '收集物品';
+        }
+      } else if (escape) {
+        if (isAtExit(position, escape, movementSettings.maxStep)) {
+          finish('成功抵达逃生点');
+        } else if (guardAI) {
           gameStatus.textContent = guardAI.status;
         }
       }
@@ -584,6 +685,7 @@ function frame(now: number): void {
     Math.abs(position.y - item.solid.max.y) < 1e-6 &&
     containsFootprint(item.solid, position.x, position.z))?.label || '楼梯';
   updateCamera(dt);
+  updateExitDirection();
   updateOcclusion(dt);
   updateGuard();
   renderer.render(scene, camera);
@@ -592,5 +694,6 @@ function frame(now: number): void {
 
 resize();
 updateTimer();
+updateObjective();
 if (parameters.get('mode') === 'explore') exploreMap();
 requestAnimationFrame(frame);

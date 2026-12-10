@@ -17,7 +17,6 @@
     "player": "#75c9e6",
     "exit": "#e5cb75"
   },
-  "guardHeadColor": "#e4b28e",
   "lighting": {
     "sky": "#e4f0e2",
     "ground": "#57644e",

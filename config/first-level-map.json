@@ -1,0 +1,33 @@
+{
+  "name": "01 · 拾取练习",
+  "visual": "first-level-visual.json",
+  "movement": {
+    "radius": 0.28,
+    "height": 1.8,
+    "maxStep": 0.26,
+    "bounds": { "minX": -8, "maxX": 8, "minZ": -6, "maxZ": 6 },
+    "speed": 2.9,
+    "eyeHeight": 1.45
+  },
+  "game": {
+    "exit": { "label": "撤离点", "position": { "x": -6.5, "y": 0, "z": 3 }, "radius": 0.9 },
+    "collect": {
+      "target": 3,
+      "radius": 0.7,
+      "positions": [
+        { "x": -2, "y": 0, "z": 3 },
+        { "x": 2, "y": 0, "z": 0 },
+        { "x": 5, "y": 0, "z": -3 }
+      ]
+    }
+  },
+  "solids": [
+    { "id": "ground", "kind": "ground", "min": { "x": -8, "y": -0.15, "z": -6 }, "max": { "x": 8, "y": 0, "z": 6 }, "walkable": true }
+  ],
+  "movingPlatforms": [],
+  "areas": [],
+  "initialPreset": "start",
+  "presets": [
+    { "id": "start", "label": "起点", "position": { "x": -5, "y": 0, "z": 3 } }
+  ]
+}
