@@ -87,6 +87,15 @@ function canStand(solids: readonly Solid[], x: number, y: number, z: number, set
   });
 }
 
+export function standableHeights(
+  solids: readonly Solid[], x: number, z: number, settings: MovementSettings
+): number[] {
+  const heights = solids.filter(solid => solid.walkable && containsFootprint(solid, x, z))
+    .map(solid => surfaceHeight(solid, x))
+    .filter(y => canStand(solids, x, y, z, settings));
+  return heights.filter((height, index) => heights.findIndex(other => Math.abs(other - height) < epsilon) === index);
+}
+
 function moveAxis(
   solids: readonly Solid[], position: Position3, x: number, z: number, settings: MovementSettings
 ): Position3 {
@@ -155,6 +164,14 @@ export function movePlatform(
   solids: readonly Solid[], platform: Solid, character: Position3,
   delta: Position3, settings: MovementSettings
 ): { position: Position3; displacement: Position3 } {
+  const moved = movePlatformWithCharacters(solids, platform, [character], delta, settings);
+  return { position: moved.positions[0], displacement: moved.displacement };
+}
+
+export function movePlatformWithCharacters(
+  solids: readonly Solid[], platform: Solid, characters: readonly Position3[],
+  delta: Position3, settings: MovementSettings
+): { positions: Position3[]; displacement: Position3 } {
   if (!solids.includes(platform)) throw new Error('Moving platform must belong to the world');
   if (platform.ramp || platform.footprint) throw new Error('Moving platforms must be axis-aligned boxes');
   if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid platform movement');
@@ -164,34 +181,37 @@ export function movePlatform(
   const steps = Math.max(1, Math.ceil(Math.hypot(delta.x, delta.y, delta.z) / stepSize));
   const step = { x: delta.x / steps, y: delta.y / steps, z: delta.z / steps };
   const displacement = { x: 0, y: 0, z: 0 };
-  let position = character;
+  let positions = [...characters];
   for (let i = 0; i < steps; i++) {
-    const riding = Math.abs(position.y - platform.max.y) <= epsilon &&
-      containsFootprint(platform, position.x, position.z);
     const next: Solid = {
       ...platform,
       min: { x: platform.min.x + step.x, y: platform.min.y + step.y, z: platform.min.z + step.z },
       max: { x: platform.max.x + step.x, y: platform.max.y + step.y, z: platform.max.z + step.z }
     };
-    const nextPosition = riding ?
-      { x: position.x + step.x, y: position.y + step.y, z: position.z + step.z } : position;
+    const riders = positions.map(position => Math.abs(position.y - platform.max.y) <= epsilon &&
+      containsFootprint(platform, position.x, position.z));
+    const nextPositions = positions.map((position, index) => riders[index] ?
+      { x: position.x + step.x, y: position.y + step.y, z: position.z + step.z } : position);
     if (solids.some(other => other !== platform && platformOverlapsSolid(next, other)) ||
-        (!riding && platformOverlapsCharacter(next, position, settings)) ||
-        (riding && (nextPosition.x < settings.bounds.minX + settings.radius ||
-          nextPosition.x > settings.bounds.maxX - settings.radius ||
-          nextPosition.z < settings.bounds.minZ + settings.radius ||
-          nextPosition.z > settings.bounds.maxZ - settings.radius ||
-          solids.some(other => other !== platform && platformOverlapsCharacter(other, nextPosition, settings))))) {
+        positions.some((position, index) => {
+          if (!riders[index]) return platformOverlapsCharacter(next, position, settings);
+          const nextPosition = nextPositions[index];
+          return nextPosition.x < settings.bounds.minX + settings.radius ||
+            nextPosition.x > settings.bounds.maxX - settings.radius ||
+            nextPosition.z < settings.bounds.minZ + settings.radius ||
+            nextPosition.z > settings.bounds.maxZ - settings.radius ||
+            solids.some(other => other !== platform && platformOverlapsCharacter(other, nextPosition, settings));
+        })) {
       break;
     }
     platform.min = next.min;
     platform.max = next.max;
-    position = nextPosition;
+    positions = nextPositions;
     displacement.x += step.x;
     displacement.y += step.y;
     displacement.z += step.z;
   }
-  return { position, displacement };
+  return { positions, displacement };
 }
 
 function intersectsSegment(solid: Solid, from: Position3, to: Position3): boolean {

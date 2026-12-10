@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>逃出升天 · 立体地图</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; background: #101716; color: #edf2e8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    main { max-width: 1180px; margin: auto; padding: 18px 22px 24px; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); }
+    p { margin: 8px 0; color: #b7c8bb; line-height: 1.6; }
+    .status { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 11px 14px; background: #1d2925; border: 1px solid #405249; border-radius: 9px 9px 0 0; }
+    .status strong { color: #f2d89d; font-variant-numeric: tabular-nums; }
+    .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+    select { padding: 8px 10px; border: 1px solid #718a79; border-radius: 6px; background: #16231d; color: white; font: inherit; }
+    #view { width: 100%; height: min(65vh, 590px); min-height: 360px; position: relative; overflow: hidden; background: #1b2b26; border: 1px solid #405249; border-top: 0; border-radius: 0 0 9px 9px; }
+    #view canvas { width: 100%; height: 100%; display: block; }
+    #message { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c1511aa; text-align: center; pointer-events: none; }
+    #message[hidden], .controls[hidden] { display: none; }
+    #message p { padding: 18px 26px; border: 1px solid #708878; border-radius: 10px; background: #16231dee; color: white; }
+    #guard-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; padding: 2px 6px; border: 1px solid #ffb79b; border-radius: 4px; background: #512e28dd; color: #ffe1d1; font-size: 13px; white-space: nowrap; }
+    #guard-marker[hidden] { display: none; }
+    #guard-alert { position: absolute; z-index: 2; transform: translate(-50%, -100%); pointer-events: none; color: #fff0a8; font-size: 26px; font-weight: bold; text-shadow: 0 1px 3px #000; }
+    #guard-alert[hidden] { display: none; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; font-size: 14px; }
+    .dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { padding: 8px 12px; border: 1px solid #718a79; border-radius: 6px; background: #31483a; color: white; font: inherit; cursor: pointer; }
+    button:hover { background: #48604d; }
+    button:focus-visible { outline: 3px solid #f4d293; }
+    .note { font-size: 13px; color: #a4b8aa; }
+    #error { color: #ffd399; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>逃出升天 · 立体地图</h1>
+  <p>选择地图，躲避守卫，在倒计时结束前抵达逃生点。</p>
+  <div class="menu">
+    <label for="map-select">地图</label>
+    <select id="map-select" aria-label="选择地图"></select>
+    <button id="start" type="button">开始</button>
+    <button id="explore" type="button">自由观察地图</button>
+  </div>
+  <div class="status" id="status">
+    <span>剩余 <strong id="timer">加载中</strong></span>
+    <span>目标 <strong id="objective">加载中</strong></span>
+    <span>游戏状态 <strong id="game-status">准备开始</strong></span>
+    <span>位置 <strong id="coordinates">加载中</strong></span>
+    <span>所在层 <strong id="level">加载中</strong></span>
+    <span>守卫视线 <strong id="sight">加载中</strong></span>
+    <span>镜头遮挡 <strong id="occlusion">加载中</strong></span>
+  </div>
+  <div id="view">
+    <div id="guard-marker" hidden>守卫在镜头遮挡后</div>
+    <div id="guard-alert" hidden>!</div>
+    <div id="message"><p>选择地图后按回车或点击“开始”<br>也可以选择“自由观察地图”</p></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p>WASD / 方向键移动；地板和墙会遮挡双方视线。电梯和轨道台自动往返，玩家可随平台移动。</p>
+  <div class="controls" id="controls" hidden>
+    <span>演示定位：</span>
+  </div>
+  <p class="note">自由观察模式中可使用定位按钮。守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；未实现下落或跳跃。</p>
+  <p id="error" role="alert" hidden></p>
+</main>
+<script>
+  window.addEventListener('error', event => {
+    const error = document.getElementById('error');
+    error.textContent = `运行失败：${event.message}。请检查地图与外观配置。`;
+    error.hidden = false;
+  });
+</script>
+<script type="module" src="./src/spatial-demo.ts"></script>
+</body>
+</html>

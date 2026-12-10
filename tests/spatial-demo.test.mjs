@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSpatialWorld, isInsideArea, movementSettings, spatialMap } from '../src/spatial-demo-geometry.ts';
+import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
+import { createSpatialWorld, isInsideArea } from '../src/spatial-demo-geometry.ts';
 import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
 
-const solids = createSpatialWorld();
+const movementSettings = spatialMap.movement;
+const solids = createSpatialWorld(spatialMap);
 const move = (position, dx, dz) => movePlayer(solids, position, dx, dz, movementSettings);
 const sight = (from, to) => hasSight(solids, from, to, 1.45, 1.45);
 
 test('elevator carries a player up, permits walking off, then descends independently', () => {
-  const world = createSpatialWorld();
+  const world = createSpatialWorld(spatialMap);
   const elevator = world.find(s => s.id === 'elevator');
   assert.ok(elevator);
   let player = movePlayer(world, { x: -12.8, y: 0, z: 6.3 }, 1, 0, movementSettings);
@@ -27,7 +29,7 @@ test('elevator carries a player up, permits walking off, then descends independe
 });
 
 test('rail carries the player horizontally and permits boarding and disembarking', () => {
-  const world = createSpatialWorld();
+  const world = createSpatialWorld(spatialMap);
   const rail = world.find(s => s.id === 'rail-platform');
   assert.ok(rail);
   let player = movePlayer(world, { x: -7.5, y: 3, z: 9.1 }, 2, 0, movementSettings);
@@ -318,8 +320,8 @@ test('configured slope heights change the continuous walking surface', () => {
 });
 
 test('world instances do not mutate the map or each other', () => {
-  const first = createSpatialWorld();
-  const second = createSpatialWorld();
+  const first = createSpatialWorld(spatialMap);
+  const second = createSpatialWorld(spatialMap);
   const elevator = first.find(solid => solid.id === 'elevator');
   const otherElevator = second.find(solid => solid.id === 'elevator');
   const original = spatialMap.solids.find(solid => solid.id === 'elevator');

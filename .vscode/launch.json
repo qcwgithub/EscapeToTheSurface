@@ -2,10 +2,10 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "启动矿道追逃 Demo",
+      "name": "启动立体地图",
       "type": "pwa-msedge",
       "request": "launch",
-      "url": "http://127.0.0.1:5173/mine-escape.html",
+      "url": "http://127.0.0.1:5185/main.html",
       "webRoot": "${workspaceFolder}",
       "preLaunchTask": "Start Vite dev server"
     }

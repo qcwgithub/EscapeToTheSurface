@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import minerUrl from '../assets/miner.svg';
-import visual from '../config/spatial-demo-visual.json' with { type: 'json' };
-import { createSpatialWorld, isInsideArea, movementSettings, spatialMap } from './spatial-demo-geometry';
+import { createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
-import { containsFootprint, hasSight, movePlatform, movePlayer } from './spatial-geometry';
+import { SpatialGuard } from './spatial-guard';
+import { spatialMaps } from './spatial-map-catalog';
+import { containsFootprint, hasSight, movePlatformWithCharacters, movePlayer } from './spatial-geometry';
 import type { Position3 } from './spatial-geometry';
 
 function requireElement<T extends HTMLElement>(selector: string): T {
@@ -21,8 +22,31 @@ const status = requireElement<HTMLElement>('#status');
 const legend = requireElement<HTMLElement>('#legend');
 const controls = requireElement<HTMLElement>('#controls');
 const guardMarker = requireElement<HTMLElement>('#guard-marker');
+const guardAlert = requireElement<HTMLElement>('#guard-alert');
+const mapSelect = requireElement<HTMLSelectElement>('#map-select');
+const startButton = requireElement<HTMLButtonElement>('#start');
+const exploreButton = requireElement<HTMLButtonElement>('#explore');
+const timer = requireElement<HTMLElement>('#timer');
+const objective = requireElement<HTMLElement>('#objective');
+const gameStatus = requireElement<HTMLElement>('#game-status');
+const message = requireElement<HTMLElement>('#message');
+const messageText = requireElement<HTMLElement>('#message p');
 const error = requireElement<HTMLElement>('#error');
-const solids = createSpatialWorld();
+const parameters = new URLSearchParams(location.search);
+const requestedMap = parameters.get('map');
+const selectedMap = requestedMap ? spatialMaps.find(item => item.filename === requestedMap) : spatialMaps[0];
+if (!selectedMap) throw new Error(`Unknown map: ${requestedMap ?? '(none available)'}`);
+const { map: spatialMap, visual } = selectedMap;
+objective.textContent = spatialMap.game.exit.label;
+const movementSettings = spatialMap.movement;
+for (const item of spatialMaps) {
+  const option = document.createElement('option');
+  option.value = item.filename;
+  option.textContent = item.map.name;
+  mapSelect.append(option);
+}
+mapSelect.value = selectedMap.filename;
+const solids = createSpatialWorld(spatialMap);
 function requireSolid(id: string): DemoSolid {
   const solid = solids.find(item => item.id === id);
   if (!solid) throw new Error(`Missing solid: ${id}`);
@@ -195,7 +219,6 @@ playerShadow.position.y = 0.012;
 player.add(playerShadow);
 scene.add(player);
 
-const guardPosition: Position3 = { ...spatialMap.guard.position };
 const guard = new THREE.Group();
 const guardMaterial = new THREE.MeshStandardMaterial({ color: requireColor('guard'), roughness: 0.9 });
 const guardBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1, 10), guardMaterial);
@@ -206,8 +229,17 @@ const guardHead = new THREE.Mesh(
 );
 guardHead.position.y = 1.5;
 guard.add(guardBody, guardHead);
-guard.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
+guard.position.set(spatialMap.guard.position.x, spatialMap.guard.position.y, spatialMap.guard.position.z);
 scene.add(guard);
+
+const exit = new THREE.Mesh(
+  new THREE.RingGeometry(spatialMap.game.exit.radius * 0.6, spatialMap.game.exit.radius, 32),
+  new THREE.MeshBasicMaterial({ color: requireColor('exit'), side: THREE.DoubleSide })
+);
+exit.rotation.x = -Math.PI / 2;
+exit.position.set(spatialMap.game.exit.position.x, spatialMap.game.exit.position.y + 0.02,
+  spatialMap.game.exit.position.z);
+scene.add(exit);
 
 function platformCenter(platform: DemoSolid): Position3 {
   return {
@@ -217,9 +249,13 @@ function platformCenter(platform: DemoSolid): Position3 {
   };
 }
 
-const initialPosition = spatialMap.presets.find(preset => preset.id === spatialMap.initialPreset)?.position;
-if (!initialPosition) throw new Error('The starting position must be fixed');
+const initialPreset = spatialMap.presets.find(preset => preset.id === spatialMap.initialPreset)?.position;
+if (!initialPreset) throw new Error('The starting position must be fixed');
+const initialPosition: Position3 = initialPreset;
 let position: Position3 = { ...initialPosition };
+let state: 'ready' | 'playing' | 'finished' | 'explore' = 'ready';
+let timeLeft = spatialMap.game.timeLimit;
+let lastFrame = 0;
 const cameraTarget = new THREE.Vector3(position.x, position.y + visual.camera.targetHeight, position.z);
 const target = new THREE.Vector3();
 const keys = new Set<string>();
@@ -244,6 +280,9 @@ interface MovingDemoPlatform {
   status: HTMLElement;
   stations: [string, string];
   directions: [string, string];
+  initialMin: Position3;
+  initialMax: Position3;
+  initialVisualPosition: THREE.Vector3;
 }
 
 const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(motion => {
@@ -254,7 +293,7 @@ const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(mot
   const labels = visualConfigPlatformStatus(motion.solid);
   const entry = document.createElement('span');
   const value = document.createElement('strong');
-  value.textContent = '加载中';
+  value.textContent = labels.stations[0];
   value.id = motion.solid === 'elevator' ? 'elevator-status' :
     motion.solid === 'rail-platform' ? 'rail-status' : `${motion.solid}-status`;
   entry.append(document.createTextNode(`${labels.label} `), value);
@@ -262,9 +301,12 @@ const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(mot
   return {
     solid, visual, axis: motion.axis, start: solid.min[motion.axis], end: motion.end,
     direction: 1, speed: motion.speed, wait: motion.wait, dwell: motion.wait, status: value,
-    stations: [labels.stations[0], labels.stations[1]], directions: [labels.directions[0], labels.directions[1]]
+    stations: [labels.stations[0], labels.stations[1]], directions: [labels.directions[0], labels.directions[1]],
+    initialMin: { ...solid.min }, initialMax: { ...solid.max }, initialVisualPosition: visual.mesh.position.clone()
   };
 });
+const guardAI = new SpatialGuard(solids, movingPlatforms.map(motion => motion.solid),
+  movementSettings, spatialMap.guard, spatialMap.movement.eyeHeight);
 
 function visualConfigPlatformStatus(id: string): (typeof visual.platformStatuses)[number] {
   const labels = visual.platformStatuses.find(item => item.solid === id);
@@ -299,8 +341,8 @@ function updateMovingPlatforms(dt: number): void {
     const distance = Math.min(motion.speed * dt, remaining);
     const delta: Position3 = { x: 0, y: 0, z: 0 };
     delta[motion.axis] = Math.sign(targetValue - motion.solid.min[motion.axis]) * distance;
-    const moved = movePlatform(solids, motion.solid, position, delta, movementSettings);
-    position = moved.position;
+    const moved = movePlatformWithCharacters(solids, motion.solid, [position, guardAI.position], delta, movementSettings);
+    [position, guardAI.position] = moved.positions;
     motion.visual.mesh.position[motion.axis] += moved.displacement[motion.axis];
     motion.visual.mesh.updateMatrixWorld();
     const actual = Math.abs(moved.displacement[motion.axis]);
@@ -328,6 +370,7 @@ for (const preset of spatialMap.presets) {
   button.dataset.position = preset.id;
   button.textContent = preset.label;
   button.addEventListener('click', () => {
+    if (state !== 'explore') return;
     const destination = preset.platform ? platformCenter(requireSolid(preset.platform)) : preset.position;
     if (!destination) throw new Error(`Invalid demonstration position: ${preset.id}`);
     resetTo(destination);
@@ -383,11 +426,23 @@ function updateOcclusion(dt: number): void {
 }
 
 function updateGuard(): void {
+  const guardPosition = guardAI.position;
+  guard.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
   const visible = hasSight(solids, position, guardPosition, spatialMap.movement.eyeHeight, spatialMap.guard.eyeHeight);
   guard.visible = visible;
-  sight.textContent = visible ? '可互相看见' : '被遮挡';
+  sight.textContent = state === 'playing' && guardAI.canSee(position) ? '守卫看见你' : visible ? '能看见守卫' : '被遮挡';
   guardMarker.hidden = true;
+  guardAlert.hidden = true;
   if (!visible) return;
+  if (state === 'playing' && ['react', 'chase', 'investigate', 'search'].includes(guardAI.mode)) {
+    guardScreen.set(guardPosition.x, guardPosition.y + 2.1, guardPosition.z).project(camera);
+    if (Math.abs(guardScreen.x) <= 1 && Math.abs(guardScreen.y) <= 1 && Math.abs(guardScreen.z) <= 1) {
+      guardAlert.style.left = `${(guardScreen.x + 1) * view.clientWidth / 2}px`;
+      guardAlert.style.top = `${(1 - guardScreen.y) * view.clientHeight / 2}px`;
+      guardAlert.style.opacity = `${0.35 + guardAI.alertProgress * 0.65}`;
+      guardAlert.hidden = false;
+    }
+  }
   const covered = castTowardCamera(guardPosition.x, guardPosition.y + 0.9, guardPosition.z)
     .some(hit => {
       const item = lookup.get(hit.object);
@@ -413,10 +468,69 @@ function resize(): void {
   camera.updateProjectionMatrix();
 }
 
+function updateTimer(): void {
+  const seconds = Math.max(0, Math.ceil(timeLeft));
+  timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function resetWorld(): void {
+  for (const motion of movingPlatforms) {
+    motion.solid.min = { ...motion.initialMin };
+    motion.solid.max = { ...motion.initialMax };
+    motion.visual.mesh.position.copy(motion.initialVisualPosition);
+    motion.visual.mesh.updateMatrixWorld();
+    motion.direction = 1;
+    motion.wait = motion.dwell;
+    motion.status.textContent = motion.stations[0];
+  }
+  guardAI.reset();
+  resetTo(initialPosition);
+  timeLeft = spatialMap.game.timeLimit;
+  updateTimer();
+  lastFrame = performance.now();
+}
+
+function startGame(): void {
+  resetWorld();
+  state = 'playing';
+  mapSelect.disabled = true;
+  controls.hidden = true;
+  message.hidden = true;
+  startButton.textContent = '重新开始';
+  gameStatus.textContent = '守卫巡逻中';
+}
+
+function exploreMap(): void {
+  resetWorld();
+  state = 'explore';
+  mapSelect.disabled = false;
+  controls.hidden = false;
+  message.hidden = true;
+  startButton.textContent = '开始';
+  gameStatus.textContent = '自由观察';
+}
+
+function finish(text: string): void {
+  state = 'finished';
+  mapSelect.disabled = false;
+  gameStatus.textContent = text;
+  messageText.textContent = `${text}。按回车或点击“重玩”再试一次。`;
+  message.hidden = false;
+  startButton.textContent = '重玩';
+  guardAlert.hidden = true;
+  keys.clear();
+}
+
 const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 window.addEventListener('keydown', event => {
   const key = event.key.toLowerCase();
-  if (movementKeys.has(key)) {
+  if (event.target === mapSelect && key.startsWith('arrow')) return;
+  if (key === 'enter' && (state === 'ready' || state === 'finished') && !event.repeat &&
+      (!(event.target instanceof Element) || !event.target.closest('a, button, select, input, textarea'))) {
+    event.preventDefault();
+    startGame();
+  }
+  if (movementKeys.has(key) && (state === 'playing' || state === 'explore')) {
     event.preventDefault();
     keys.add(key);
   }
@@ -424,17 +538,46 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
 window.addEventListener('resize', resize);
+startButton.addEventListener('click', startGame);
+exploreButton.addEventListener('click', exploreMap);
+mapSelect.addEventListener('change', () => {
+  const url = new URL(location.href);
+  url.searchParams.set('map', mapSelect.value);
+  url.searchParams.delete('mode');
+  location.assign(url);
+});
 
-let lastFrame = 0;
 function frame(now: number): void {
-  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
+  const elapsed = lastFrame ? Math.max(0, (now - lastFrame) / 1000) : 0;
+  const dt = Math.min(elapsed, 0.05);
   lastFrame = now;
-  const dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
-  const dz = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
-  const length = Math.hypot(dx, dz);
-  updateMovingPlatforms(dt);
-  if (length) position = movePlayer(solids, position, dx / length * spatialMap.movement.speed * dt,
-    dz / length * spatialMap.movement.speed * dt, movementSettings);
+  if (state === 'playing') {
+    timeLeft = Math.max(0, timeLeft - elapsed);
+    updateTimer();
+    if (timeLeft <= 0) finish('时间到了，未能逃出');
+  }
+  if (state === 'playing' || state === 'explore') {
+    const dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
+    const dz = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
+    const length = Math.hypot(dx, dz);
+    updateMovingPlatforms(dt);
+    if (length) position = movePlayer(solids, position, dx / length * spatialMap.movement.speed * dt,
+      dz / length * spatialMap.movement.speed * dt, movementSettings);
+    if (state === 'playing') {
+      const caught = guardAI.update(dt, elapsed, position);
+      if (caught) {
+        finish('被守卫抓住了');
+      } else {
+        const destination = spatialMap.game.exit.position;
+        if (Math.abs(position.y - destination.y) < movementSettings.maxStep &&
+            Math.hypot(position.x - destination.x, position.z - destination.z) < spatialMap.game.exit.radius) {
+          finish('成功抵达逃生点');
+        } else {
+          gameStatus.textContent = guardAI.status;
+        }
+      }
+    }
+  }
   player.position.set(position.x, position.y, position.z);
   coordinates.textContent = `X ${position.x.toFixed(1)}  Y ${position.y.toFixed(2)}  Z ${(-position.z).toFixed(1)} 米`;
   level.textContent = levels.find(item =>
@@ -448,4 +591,6 @@ function frame(now: number): void {
 }
 
 resize();
+updateTimer();
+if (parameters.get('mode') === 'explore') exploreMap();
 requestAnimationFrame(frame);

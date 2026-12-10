@@ -4,7 +4,7 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
-      input: ['mine-escape.html', 'spatial-demo.html']
+      input: ['main.html', 'spatial-demo.html']
     }
   }
 });

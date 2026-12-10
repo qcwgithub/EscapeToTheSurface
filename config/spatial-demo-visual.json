@@ -14,7 +14,8 @@
     "wall": "#98a797",
     "roof": "#a75e50",
     "guard": "#b96657",
-    "player": "#75c9e6"
+    "player": "#75c9e6",
+    "exit": "#e5cb75"
   },
   "guardHeadColor": "#e4b28e",
   "lighting": {
@@ -36,8 +37,9 @@
     { "kind": "hex-upper", "label": "六角台上层", "heightOf": "hex-upper" },
     { "kind": "elevator", "label": "电梯" },
     { "kind": "rail", "label": "轨道平台" },
-    { "kind": "guard", "label": "静止守卫" },
-    { "kind": "player", "label": "玩家" }
+    { "kind": "guard", "label": "守卫" },
+    { "kind": "player", "label": "玩家" },
+    { "kind": "exit", "label": "逃生点" }
   ],
   "levels": [
     { "solid": "ground", "label": "地面" },
