@@ -2,7 +2,7 @@
 
 工作名：《逃出升天》；英文名曾讨论 *Escape to Safety*，尚未定稿。当前工程目录名为 EscapeToTheSurface。
 
-当前正在探索单机拾取玩法：玩家寻找物品并撤离，后续关卡可以加入电脑守卫。原限时逃生实验场继续保留。项目处于设计讨论与原型阶段，设想不等于已实现功能。
+当前正在探索单机拾取玩法：玩家寻找物品并撤离，第二关加入一名电脑守卫。原限时逃生实验场继续保留。项目处于设计讨论与原型阶段，设想不等于已实现功能。
 
 ## 设计文档
 
@@ -18,7 +18,8 @@
 
 主界面选择地图并点击“开始”或按回车，使用 WASD 或方向键移动：
 
-- **01 · 拾取练习**：没有守卫和倒计时，碰到黄色菱形物品自动拾取；集齐 3 件后，前往开启的绿色圆环撤离点过关。
+- **01 · 拾取练习**：没有守卫，碰到黄色菱形物品自动拾取；在 5 分钟内集齐 3 件并前往绿色圆环撤离点过关。
+- **02 · 守卫巡逻**：同样在 5 分钟内集齐物品并撤离，同时躲避一名巡逻守卫；被抓住或时间耗尽则失败。墙可以遮挡视线。
 - **立体空间实验场**：保留原地图及规则，在两分钟内抵达屋内黄色逃生点即成功，被守卫抓住或时间耗尽则失败。
 
 游戏画面内显示任务、收集进度或剩余时间，以及下一步提示；收集完成后显示撤离点的直线方向和距离。结束后可以重玩或重新选择地图；“自由观察地图”不计时、不运行追逐或拾取，可用定位按钮查看场景。开始游戏会重置玩家、守卫、物品和移动平台，并隐藏定位按钮。玩家和守卫在立体地图中使用不同颜色的圆柱体。
@@ -35,8 +36,8 @@
 
 ## 立体地图配置
 
-- [spatial-demo-map.json](./config/spatial-demo-map.json) 和 [first-level-map.json](./config/first-level-map.json) 保存场景几何、角色参数、关卡目标和自由观察定位点等。几何数据同时用于碰撞、视线与画面；运行时移动平台会修改独立的场景实例，不会修改配置。
-- [spatial-demo-visual.json](./config/spatial-demo-visual.json) 和 [first-level-visual.json](./config/first-level-visual.json) 保存颜色、灯光、背景、网格、相机、楼梯台阶密度、图例和显示文字等。修改外观不会改变碰撞或视线；`colors.player` 和 `colors.guard` 控制角色圆柱体的颜色。
+- [spatial-demo-map.json](./config/spatial-demo-map.json)、[first-level-map.json](./config/first-level-map.json) 和 [second-level-map.json](./config/second-level-map.json) 保存场景几何、角色参数、关卡目标和自由观察定位点等。几何数据同时用于碰撞、视线与画面；运行时移动平台会修改独立的场景实例，不会修改配置。
+- [spatial-demo-visual.json](./config/spatial-demo-visual.json)、[first-level-visual.json](./config/first-level-visual.json) 和 [second-level-visual.json](./config/second-level-visual.json) 保存颜色、灯光、背景、网格、相机、楼梯台阶密度、图例和显示文字等。修改外观不会改变碰撞或视线；`colors.player` 和 `colors.guard` 控制角色圆柱体的颜色。
 - 新地图按 `*-map.json` 命名放进 `config`，填写 `name` 和 `visual`，即可出现在地图选择中；`visual` 引用 `*-visual.json` 外观文件。新地图可以复制一组地图与外观配置作为起点，修改后检查所有外观引用的物体和区域 ID。Vite 开发模式修改配置后会更新页面；生产版本需要重新构建。
 
 坐标单位为米，X 向右、Y 向上，Z 使用 Three.js 场景坐标（画面顶部的 Z 显示为场景 Z 的相反数）：
@@ -44,7 +45,7 @@
 - `solids` 的每项有唯一 `id`、外观分类 `kind` 和是否可站立的 `walkable`。盒体使用 `min`、`max` 三维坐标；斜坡在盒体上增加 `ramp.heightAtMinX` 和 `heightAtMaxX`。凸多边形棱柱使用 `footprint` 的 X/Z 顶点和 `minY`、`maxY`；顶点按顺时针或逆时针沿轮廓排列，包围范围从顶点自动计算。斜坡暂不支持多边形底面。
 - `movement` 设置玩家碰撞半径、身高、最大台阶高度、移动边界、速度和视线高度。守卫使用相同的碰撞尺寸；可选的 `guard` 设置起点、巡逻点、速度、视距、视线高度、警觉度、记忆时间和抓捕距离。
 - `guard.alertness` 从 0 到 10：0 不发现玩家，10 立即追逐，其余值的预警时长为 `5 × (10 - alertness) / 9` 秒。`memoryDuration` 是失去视线后的搜索时间（秒），设为 0 即立即忘记。
-- 逃生关使用 `game.timeLimit`（倒计时秒数）和 `game.exit`（名称、位置、触发半径）；拾取关使用 `game.collect`，其中 `positions` 为地面物品位置、`radius` 为拾取半径、`target` 为目标数量。拾取关不计时，可设置 `game.exit`，要求集齐后到达撤离点；不设置时集齐即过关。
+- 逃生关使用 `game.timeLimit`（倒计时秒数）和 `game.exit`（名称、位置、触发半径）；拾取关使用 `game.collect`，其中 `positions` 为地面物品位置、`radius` 为拾取半径、`target` 为目标数量。拾取关可设置 `game.timeLimit`，时间耗尽则失败；可设置 `game.exit`，要求集齐后到达撤离点；不设置出口时集齐即过关。
 - `presets` 定义自由观察定位按钮的名称及固定 `position`，也可用 `platform` 引用移动台以定位到其实时中心；`initialPreset` 必须引用固定定位点，它同时是游戏起点。
 - `movingPlatforms` 引用可站立的矩形盒体，`axis` 为 `x` 或 `y`；起点是盒体 `min` 在该轴上的值，`end` 是终点绝对坐标，`speed` 为米/秒，`wait` 为两端停靠秒数。外观配置的 `platformStatuses` 依次填写起点、终点及去程、返程的显示文字。
 - `areas` 定义内部范围；外观配置的 `fadeAreas` 用区域和物体 ID 指定进入区域时需要淡出的物体。`levels` 依顺序匹配玩家所在的物体顶面，`legend` 可以引用物体显示其高度。更改布局时，需要同步检查楼梯与平台的连接、移动台的两端、起点、巡逻点、出口、区域和显示文字；目前不会自动校验路线。

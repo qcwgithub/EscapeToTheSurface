@@ -10,6 +10,7 @@
     "eyeHeight": 1.45
   },
   "game": {
+    "timeLimit": 300,
     "exit": { "label": "撤离点", "position": { "x": -6.5, "y": 0, "z": 3 }, "radius": 0.9 },
     "collect": {
       "target": 3,

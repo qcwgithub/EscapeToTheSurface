@@ -53,7 +53,7 @@ export interface SpatialDemoMap {
     collect?: never;
   } | {
     collect: { target: number; radius: number; positions: Position3[] };
-    timeLimit?: never;
+    timeLimit?: number;
     exit?: DemoExit;
   };
   solids: SolidDefinition[];
@@ -135,13 +135,16 @@ export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
       !Number.isFinite(exit.radius) || exit.radius <= 0)) {
     throw new Error('Invalid escape objective');
   }
+  if (timeLimit !== undefined && (!Number.isFinite(timeLimit) || timeLimit <= 0)) {
+    throw new Error('Invalid time limit');
+  }
   if (collect !== undefined) {
-    if (!collect || timeLimit !== undefined || !Number.isFinite(collect.radius) || collect.radius <= 0 ||
+    if (!collect || !Number.isFinite(collect.radius) || collect.radius <= 0 ||
         !Array.isArray(collect.positions) || !collect.positions.every(isPosition) ||
         !Number.isInteger(collect.target) || collect.target <= 0 || collect.target > collect.positions.length) {
       throw new Error('Invalid collection objective');
     }
-  } else if (!exit || timeLimit === undefined || !Number.isFinite(timeLimit) || timeLimit <= 0) {
+  } else if (!exit || timeLimit === undefined) {
     throw new Error('Invalid escape objective');
   }
   const solids = map.solids.map(createSolid);

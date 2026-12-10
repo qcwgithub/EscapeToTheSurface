@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
 import firstLevel from '../config/first-level-map.json' with { type: 'json' };
+import secondLevel from '../config/second-level-map.json' with { type: 'json' };
 import { createSpatialWorld } from '../src/spatial-demo-geometry.ts';
 import { collectNearbyItems, isCollectionComplete } from '../src/spatial-collect.ts';
 import { SpatialGuard } from '../src/spatial-guard.ts';
@@ -97,6 +98,47 @@ test('first level requires the items and then a reachable exit on the same level
   const map = structuredClone(firstLevel);
   map.game.exit.position.y = 100;
   assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: exit/);
+});
+
+test('collection levels accept a positive countdown and can still be untimed', () => {
+  for (const map of [firstLevel, secondLevel]) {
+    assert.equal(map.game.timeLimit, 300);
+    assert.doesNotThrow(() => createSpatialWorld(map));
+  }
+  const map = structuredClone(firstLevel);
+  for (const invalid of [0, -1, Infinity]) {
+    map.game.timeLimit = invalid;
+    assert.throws(() => createSpatialWorld(map), /Invalid time limit/);
+  }
+  delete map.game.timeLimit;
+  assert.doesNotThrow(() => createSpatialWorld(map));
+});
+
+test('second level connects its items and exit and the guard can catch the player', () => {
+  const world = createSpatialWorld(secondLevel);
+  const navigation = new SpatialNavigation(world, secondLevel.movement);
+  const start = secondLevel.presets.find(preset => preset.id === secondLevel.initialPreset).position;
+  const destinations = [...secondLevel.game.collect.positions, secondLevel.game.exit.position];
+  let position = start;
+  for (const destination of destinations) {
+    const path = navigation.findPath(position, destination);
+    assert.ok(path);
+    for (const point of path) {
+      position = movePlayer(world, position, point.x - position.x, point.z - position.z, secondLevel.movement);
+      assert.ok(Math.hypot(position.x - point.x, position.y - point.y, position.z - point.z) < 1e-5);
+    }
+    assert.ok(Math.hypot(position.x - destination.x, position.z - destination.z) < 1e-5);
+  }
+
+  const guard = new SpatialGuard(world, [], secondLevel.movement, secondLevel.guard,
+    secondLevel.movement.eyeHeight);
+  assert.equal(guard.canSee(start), false);
+  assert.equal(guard.canSee({ x: -4, y: 0, z: 2.5 }), false);
+  let caught = false;
+  for (let i = 0; i < 80 && !caught; i++) {
+    caught = guard.update(0.05, 0.05, secondLevel.guard.position);
+  }
+  assert.equal(caught, true);
 });
 
 test('guard detects, descends the stairs and catches a visible player', () => {

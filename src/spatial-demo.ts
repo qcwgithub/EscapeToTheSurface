@@ -64,6 +64,9 @@ hudExit.hidden = !collection || !escape;
 sightStatus.hidden = !spatialMap.guard;
 guardNote.hidden = !spatialMap.guard;
 collectNote.hidden = !collection;
+if (spatialMap.guard && !spatialMap.movingPlatforms.length) {
+  guardNote.textContent = '墙会遮挡双方视线。守卫发现你后会追逐，被抓住则失败。';
+}
 const movementSettings = spatialMap.movement;
 for (const item of spatialMaps) {
   const option = document.createElement('option');
@@ -271,10 +274,13 @@ if (escape) {
 }
 
 const collected = new Set<number>();
+const collectibleRadius = 0.42;
+const collectibleHeightScale = 2.2;
+const collectibleGeometry = new THREE.OctahedronGeometry(collectibleRadius);
 const collectibleMeshes = collection?.positions.map(item => {
-  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), materialFor('collectible'));
-  mesh.scale.y = 1.2;
-  mesh.position.set(item.x, item.y + 0.51, item.z);
+  const mesh = new THREE.Mesh(collectibleGeometry, materialFor('collectible'));
+  mesh.scale.y = collectibleHeightScale;
+  mesh.position.set(item.x, item.y + collectibleRadius * collectibleHeightScale, item.z);
   mesh.castShadow = true;
   scene.add(mesh);
   return mesh;
