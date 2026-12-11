@@ -24,8 +24,6 @@
 
 游戏画面内显示任务、收集进度或剩余时间，以及下一步提示；收集完成后显示撤离点的直线方向和距离。点击“结束游戏”、成功或失败后会返回选关面板，可重玩或选择其他关卡；“自由观察地图”不计时、不运行追逐或拾取，可用定位按钮查看场景，点击“结束观察”返回选关。开始游戏会重置玩家、守卫、物品和移动平台，并隐藏定位按钮。玩家和守卫在立体地图中使用不同颜色的圆柱体。
 
-旧的矿道追逃原型文件暂时保留，但 F5 和生产构建不再使用旧地图格式或旧入口。
-
 ## 立体空间实验场
 
 这是灰盒地图，暂不引入正式美术。玩家可以在桥上桥下行走，沿外形有台阶但碰撞连续的楼梯上下移动，也可以进入房屋、攀上叠放的六角台或乘坐自动往返的电梯和空中轨道台。默认相机下六角台斜边投影为 45°；俯视形状并非正六边形。没有下落、跳跃、推台或挤压伤害。
@@ -38,7 +36,7 @@
 
 - [spatial-demo-map.json](./config/spatial-demo-map.json)、[first-level-map.json](./config/first-level-map.json) 和 [second-level-map.json](./config/second-level-map.json) 各自保存场景几何、守卫、关卡目标、自由观察定位点和外观。几何数据同时用于碰撞、视线与画面；运行时移动平台会修改独立的场景实例，不会修改配置。
 - 地图内的 `visual` 保存颜色、灯光、背景、网格、相机、楼梯台阶密度、图例和显示文字等。修改外观不会改变碰撞或视线；`visual.colors.player` 和 `visual.colors.guard` 控制角色圆柱体的颜色。
-- 三张地图共用 [player1.json](./config/player1.json) 的玩家参数；其中 `texture` 仅供保留的旧原型使用。配置类型定义在 [player-config.ts](./src/player-config.ts)、[guard-config.ts](./src/guard-config.ts) 和 [map-config.ts](./src/map-config.ts)。
+- 三张地图共用 [player1.json](./config/player1.json) 的玩家参数。配置类型定义在 [player-config.ts](./src/player-config.ts)、[guard-config.ts](./src/guard-config.ts) 和 [map-config.ts](./src/map-config.ts)。
 - 新地图按 `*-map.json` 命名放进 `config`，填写 `name` 和内嵌的 `visual`，即可出现在地图选择中。可以复制现有地图作为起点，修改后检查所有外观引用的物体和区域 ID。Vite 开发模式修改配置后会更新页面；生产版本需要重新构建。
 
 坐标单位为米，X 向右、Y 向上，Z 使用 Three.js 场景坐标（画面顶部的 Z 显示为场景 Z 的相反数）：

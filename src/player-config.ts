@@ -9,6 +9,4 @@ export interface PlayerConfig {
   speed: number;
   /** 玩家视线距离脚底的高度，单位：米。 */
   eyeHeight: number;
-  /** 旧矿道原型使用的贴图名称；立体地图不使用。 */
-  texture?: string;
 }
