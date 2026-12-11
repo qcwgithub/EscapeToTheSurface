@@ -70,8 +70,15 @@ hudExit.hidden = !collection || !escape;
 sightStatus.hidden = !spatialMap.guards.length;
 guardNote.hidden = !spatialMap.guards.length;
 collectNote.hidden = !collection;
-if (spatialMap.guards.length && !spatialMap.movingPlatforms.length) {
-  guardNote.textContent = '地面色块表示守卫视野；墙后守卫以淡色提示，墙仍会遮挡视线。守卫发现你后会追逐，被抓住则失败。';
+if (spatialMap.guards.length) {
+  const directional = spatialMap.guards.some(guard => guard.sightAngle < 360);
+  const omnidirectional = spatialMap.guards.some(guard => guard.sightAngle === 360);
+  const visionDescription = directional && omnidirectional ? '地面光束和色块示意守卫视野' :
+    directional ? '地面手电筒光束示意守卫视野' : '地面色块示意守卫视野';
+  guardNote.textContent = `${visionDescription}，实际发现按三维视线判定；墙后守卫以淡色提示，墙仍会遮挡视线。` +
+    (spatialMap.movingPlatforms.length ?
+      '守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；电梯和轨道台自动往返。' :
+      '守卫发现你后会追逐，被抓住则失败。');
 }
 for (const item of spatialMaps) {
   const option = document.createElement('option');
@@ -249,14 +256,43 @@ const movingSolids = gameMap.movingPlatforms.map(motion => motion.solid);
 const guards = spatialMap.guards.map(config => {
   const ai = new Guard(solids, movingSolids, movementSettings, config, movementSettings.eyeHeight);
   const object = new THREE.Group();
-  const body = new THREE.Mesh<THREE.CylinderGeometry, THREE.Material>(characterGeometry, materialFor('guard'));
+  const avatar = new THREE.Group();
+  avatar.scale.set(movementSettings.radius / 0.28, movementSettings.height / 1.8,
+    movementSettings.radius / 0.28);
+  object.add(avatar);
+  const parts: { mesh: THREE.Mesh; material: THREE.Material }[] = [];
+  function addPart(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number):
+    THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.renderOrder = 1;
+    avatar.add(mesh);
+    parts.push({ mesh, material });
+    return mesh;
+  }
+  const uniform = materialFor('guard');
+  const dark = new THREE.MeshStandardMaterial({ color: 0x473d39, roughness: 1 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe3b48e, roughness: 1 });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xfff1b1 });
+  addPart(new THREE.BoxGeometry(0.23, 0.58, 0.20), dark, 0, 0.30, -0.13);
+  addPart(new THREE.BoxGeometry(0.23, 0.58, 0.20), dark, 0, 0.30, 0.13);
+  addPart(new THREE.CylinderGeometry(0.27, 0.23, 0.66, 12), uniform, 0, 0.88, 0);
+  addPart(new THREE.BoxGeometry(0.22, 0.48, 0.15), uniform, 0, 0.91, -0.32);
+  addPart(new THREE.BoxGeometry(0.22, 0.48, 0.15), uniform, 0, 0.91, 0.32);
+  addPart(new THREE.SphereGeometry(0.21, 12, 8), skin, 0, 1.43, 0);
+  addPart(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12), dark, 0, 1.63, 0);
+  addPart(new THREE.CylinderGeometry(0.17, 0.21, 0.13, 12), dark, 0, 1.72, 0);
+  let lampMesh: THREE.Mesh | null = null;
+  if (config.sightAngle < 360) {
+    addPart(new THREE.SphereGeometry(0.09, 10, 8), skin, 0.12, 0.90, 0.32);
+    const torch = addPart(new THREE.CylinderGeometry(0.08, 0.09, 0.46, 12), dark, 0.34, 0.90, 0.32);
+    torch.rotation.z = -Math.PI / 2;
+    lampMesh = addPart(new THREE.SphereGeometry(0.12, 10, 8), lamp, 0.58, 0.90, 0.32);
+  }
   const occludedMaterial = new THREE.MeshBasicMaterial({
     color: requireColor('guard'), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false
   });
-  body.position.y = movementSettings.height / 2;
-  body.castShadow = true;
-  body.renderOrder = 1;
-  object.add(body);
   const maximumPoints = Math.ceil(config.sightAngle / 2) + 2 + 12 +
     solids.reduce((count, solid) => count + ((solid.footprint?.length ?? 4) + (solid.ramp ? 2 : 0)) * 3, 0);
   const vision = new THREE.BufferGeometry();
@@ -265,11 +301,25 @@ const guards = spatialMap.guards.map(config => {
   vision.setAttribute('position', visionVertices);
   vision.setDrawRange(0, 0);
   const visionMesh = new THREE.Mesh(vision, new THREE.MeshBasicMaterial({
-    color: requireColor('guard'), transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false
+    color: config.sightAngle < 360 ? 0xffefb5 : requireColor('guard'),
+    transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false
   }));
   visionMesh.position.y = 0.03;
   visionMesh.frustumCulled = false;
   object.add(visionMesh);
+  const outline = config.sightAngle < 360 ? new THREE.BufferGeometry() : null;
+  const outlineVertices = outline ?
+    new THREE.BufferAttribute(new Float32Array((maximumPoints + 2) * 3), 3).setUsage(THREE.DynamicDrawUsage) : null;
+  if (outline && outlineVertices) {
+    outline.setAttribute('position', outlineVertices);
+    outline.setDrawRange(0, 0);
+    const outlineMesh = new THREE.Line(outline, new THREE.LineBasicMaterial({
+      color: 0xfff5ce, transparent: true, opacity: 0.7, depthWrite: false
+    }));
+    outlineMesh.position.y = 0.035;
+    outlineMesh.frustumCulled = false;
+    object.add(outlineMesh);
+  }
   object.position.set(config.position.x, config.position.y, config.position.z);
   scene.add(object);
   const marker = document.createElement('div');
@@ -281,7 +331,8 @@ const guards = spatialMap.guards.map(config => {
   alert.textContent = '!';
   alert.hidden = true;
   view.append(marker, alert);
-  return { config, ai, object, body, occludedMaterial, vision, visionVertices, marker, alert };
+  return { config, ai, object, avatar, parts, occludedMaterial, lampMesh, vision, visionVertices,
+    outline, outlineVertices, marker, alert };
 });
 const guardAIs = guards.map(guard => guard.ai);
 
@@ -341,6 +392,8 @@ const ray = new THREE.Raycaster();
 const rayDirection = new THREE.Vector3();
 const rayOrigin = new THREE.Vector3();
 const guardScreen = new THREE.Vector3();
+const lampPosition = new THREE.Vector3();
+const lampProjectionDirection = new THREE.Vector3();
 const exitScreen = new THREE.Vector3();
 const playerScreen = new THREE.Vector3();
 const fadeMeshes = visualSolids.filter(item => item.solid.kind !== 'ground');
@@ -469,26 +522,60 @@ function updateOcclusion(dt: number): void {
 function updateGuardsVisuals(): void {
   let anyVisible = false;
   let anySeeingPlayer = false;
-  for (const { config, ai, object, body, occludedMaterial, vision, visionVertices, marker, alert } of guards) {
+  camera.getWorldDirection(lampProjectionDirection);
+  for (const { config, ai, object, avatar, parts, occludedMaterial, lampMesh, vision, visionVertices,
+    outline, outlineVertices, marker, alert } of guards) {
     const guardPosition = ai.position;
     object.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
+    avatar.rotation.y = -Math.atan2(ai.facing.z, ai.facing.x);
     const visible = hasSight(solids, player.position, guardPosition, movementSettings.eyeHeight, config.eyeHeight);
     anyVisible ||= visible;
     anySeeingPlayer ||= state === 'playing' && ai.canSee(player.position);
-    body.material = visible ? materialFor('guard') : occludedMaterial;
-    body.castShadow = visible;
+    for (const { mesh, material } of parts) {
+      mesh.material = visible ? material : occludedMaterial;
+      mesh.castShadow = visible;
+    }
     marker.hidden = true;
     alert.hidden = true;
     const boundary = guardVisionBoundary(solids, guardPosition, ai.facing,
       config.sightAngle, config.sightDistance, config.eyeHeight, movementSettings.eyeHeight, movementSettings.bounds);
+    if (lampMesh) {
+      lampMesh.getWorldPosition(lampPosition);
+      // Project onto the ground along the camera view so the flat fan meets the lamp on screen.
+      if (Math.abs(lampProjectionDirection.y) > 1e-6) {
+        lampPosition.addScaledVector(lampProjectionDirection,
+          (guardPosition.y + 0.03 - lampPosition.y) / lampProjectionDirection.y);
+      }
+      object.worldToLocal(lampPosition);
+    }
     let vertex = 0;
-    for (let i = 1; i < boundary.length; i++) {
-      visionVertices.setXYZ(vertex++, 0, 0, 0);
-      visionVertices.setXYZ(vertex++, boundary[i - 1].x - guardPosition.x, 0, boundary[i - 1].z - guardPosition.z);
-      visionVertices.setXYZ(vertex++, boundary[i].x - guardPosition.x, 0, boundary[i].z - guardPosition.z);
+    if (lampMesh) {
+      const contour = [new THREE.Vector2(lampPosition.x, lampPosition.z),
+        ...boundary.map(point => new THREE.Vector2(point.x - guardPosition.x, point.z - guardPosition.z))];
+      for (const triangle of THREE.ShapeUtils.triangulateShape(contour, [])) {
+        for (const index of triangle) {
+          const point = contour[index];
+          visionVertices.setXYZ(vertex++, point.x, 0, point.y);
+        }
+      }
+    } else {
+      for (let i = 1; i < boundary.length; i++) {
+        const previous = boundary[i - 1], current = boundary[i];
+        visionVertices.setXYZ(vertex++, 0, 0, 0);
+        visionVertices.setXYZ(vertex++, previous.x - guardPosition.x, 0, previous.z - guardPosition.z);
+        visionVertices.setXYZ(vertex++, current.x - guardPosition.x, 0, current.z - guardPosition.z);
+      }
     }
     visionVertices.needsUpdate = true;
     vision.setDrawRange(0, vertex);
+    if (lampMesh && outline && outlineVertices) {
+      outlineVertices.setXYZ(0, lampPosition.x, 0, lampPosition.z);
+      boundary.forEach((point, index) =>
+        outlineVertices.setXYZ(index + 1, point.x - guardPosition.x, 0, point.z - guardPosition.z));
+      outlineVertices.setXYZ(boundary.length + 1, lampPosition.x, 0, lampPosition.z);
+      outlineVertices.needsUpdate = true;
+      outline.setDrawRange(0, boundary.length + 2);
+    }
     if (!visible) continue;
     if (state === 'playing' && ['react', 'chase', 'investigate', 'search'].includes(ai.mode)) {
       guardScreen.set(guardPosition.x, guardPosition.y + 2.1, guardPosition.z).project(camera);
