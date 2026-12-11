@@ -6,7 +6,7 @@ import secondLevel from '../config/second-level-map.json' with { type: 'json' };
 import playerConfig from '../config/player1.json' with { type: 'json' };
 import { createMovementSettings, createSpatialWorld } from '../src/spatial-demo-geometry.ts';
 import { collectNearbyItems, isCollectionComplete } from '../src/spatial-collect.ts';
-import { guardVisionBoundary, SpatialGuard, updateGuards } from '../src/spatial-guard.ts';
+import { guardVisionBoundary, Guard, updateGuards } from '../src/guard.ts';
 import { SpatialNavigation } from '../src/spatial-navigation.ts';
 import { hasSight, movePlatformWithCharacters, movePlayer } from '../src/spatial-geometry.ts';
 
@@ -65,9 +65,9 @@ test('multiple guards update independently and any guard can catch the player', 
   const catcherStart = { x: 0, y: 0, z: 0 };
   const walkerStart = { x: -3, y: 0, z: 0 };
   const common = { ...secondLevel.guards[0], sightAngle: 360, sightDistance: 1, reactionTime: 0, speed: 1 };
-  const catcher = new SpatialGuard([ground], [], settings,
+  const catcher = new Guard([ground], [], settings,
     { ...common, position: catcherStart, patrol: [catcherStart] }, settings.eyeHeight);
-  const walker = new SpatialGuard([ground], [], settings,
+  const walker = new Guard([ground], [], settings,
     { ...common, position: walkerStart, patrol: [walkerStart, { x: -2, y: 0, z: 0 }] }, settings.eyeHeight);
   const player = { x: 0.4, y: 0, z: 0 };
   assert.equal(updateGuards([], 0.1, 0.1, player), false);
@@ -199,7 +199,7 @@ test('second level connects its items and exit and the guard can catch the playe
     assert.ok(Math.hypot(position.x - destination.x, position.z - destination.z) < 1e-5);
   }
 
-  const guard = new SpatialGuard(world, [], secondLevelSettings, secondLevel.guards[0],
+  const guard = new Guard(world, [], secondLevelSettings, secondLevel.guards[0],
     secondLevelSettings.eyeHeight);
   assert.equal(guard.canSee(start), false);
   assert.equal(guard.canSee({ x: -4, y: 0, z: 2.5 }), false);
@@ -213,7 +213,7 @@ test('second level connects its items and exit and the guard can catch the playe
 test('guard detects, descends the stairs and catches a visible player', () => {
   const world = staticWorld();
   const config = { ...spatialMap.guards[0], position: { x: -6.8, y: 3, z: 0 }, reactionTime: 0, speed: 2 };
-  const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
+  const guard = new Guard(world, [], settings, config, settings.eyeHeight);
   const player = { x: -10.8, y: 0.15, z: 0 };
   assert.equal(guard.canSee(player), true);
   let caught = false;
@@ -230,7 +230,7 @@ test('guard reaction resets when sight is broken and search uses last seen posit
     ...spatialMap.guards[0], position: { x: -2, y: 0, z: 0 }, patrol: [{ x: -2, y: 0, z: 0 }],
     reactionTime: 2, memoryDuration: 1
   };
-  const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
+  const guard = new Guard(world, [], settings, config, settings.eyeHeight);
   const visible = { x: -1, y: 0, z: 0 }, hidden = { x: 2, y: 0, z: 0 };
   guard.update(0.05, 0.05, visible);
   assert.equal(guard.mode, 'react');
@@ -256,7 +256,7 @@ test('guard resumes the interrupted patrol after searching behind a wall', () =>
     ...secondLevel.guards[0], position: origin, patrol: [origin, { x: 4, y: 0, z: 0 }],
     sightAngle: 360, reactionTime: 0, memoryDuration: 2
   };
-  const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   const far = { x: -8, y: 0, z: -8 };
   const visible = { x: 1, y: 0, z: 0 };
   const hidden = { x: 3, y: 0, z: 0 };
@@ -296,7 +296,7 @@ test('guard skips an unreachable search point instead of repeatedly walking into
     ...secondLevel.guards[0], position: origin, patrol: [origin],
     sightAngle: 360, reactionTime: 0, memoryDuration: 6
   };
-  const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   const hidden = { x: 3, y: 0, z: 0 };
   guard.update(0, 0, { x: 1, y: 0, z: 0 });
   let movedToNextPoint = false;
@@ -312,7 +312,7 @@ test('guard skips an unreachable search point instead of repeatedly walking into
 
 test('second-level guard resumes patrol after its configured search time', () => {
   const world = createSpatialWorld(secondLevel, playerConfig);
-  const guard = new SpatialGuard(world, [], secondLevelSettings, secondLevel.guards[0],
+  const guard = new Guard(world, [], secondLevelSettings, secondLevel.guards[0],
     secondLevelSettings.eyeHeight);
   const far = { x: -7, y: 0, z: 2 };
   for (let i = 0; i < 10; i++) guard.update(0.05, 0.05, far);
@@ -335,7 +335,7 @@ test('zero guard memory resumes patrol immediately after losing sight', () => {
   const wall = { min: { x: 1.9, y: 0, z: -2 }, max: { x: 2.1, y: 3, z: 2 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = { ...secondLevel.guards[0], position: origin, patrol: [origin], reactionTime: 0, memoryDuration: 0 };
-  const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   guard.update(0, 0, { x: 1, y: 0, z: 0 });
   assert.equal(guard.mode, 'chase');
   guard.update(0, 0, { x: 3, y: 0, z: 0 });
@@ -345,7 +345,7 @@ test('zero guard memory resumes patrol immediately after losing sight', () => {
 test('a floor blocks detection and capture between overlapping levels', () => {
   const world = staticWorld();
   const config = { ...spatialMap.guards[0], position: { x: 0, y: 3, z: 2 }, reactionTime: 0 };
-  const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
+  const guard = new Guard(world, [], settings, config, settings.eyeHeight);
   const player = { x: 0, y: 0, z: 2 };
   assert.equal(guard.canSee(player), false);
   assert.equal(guard.update(0.05, 0.05, player), false);
@@ -359,7 +359,7 @@ test('guard does not board a moving platform while following a route', () => {
     ...spatialMap.guards[0], position: { x: -1, y: 0, z: 0 }, patrol: [{ x: 2, y: 0, z: 0 }],
     sightDistance: 1
   };
-  const guard = new SpatialGuard([ground, platform], [platform], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, platform], [platform], settings, config, settings.eyeHeight);
   for (let i = 0; i < 80; i++) guard.update(0.05, 0.05, { x: -4, y: 0, z: -4 });
   assert.equal(guard.position.y, 0);
   assert.ok(guard.position.x < 0);
@@ -373,7 +373,7 @@ test('guard vision uses facing, the full angle, distance and three-dimensional o
     ...spatialMap.guards[0], position: origin, patrol: [origin, { x: 1, y: 0, z: 0 }],
     sightAngle: 90, sightDistance: 5, reactionTime: 0
   };
-  const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   assert.equal(guard.canSee({ x: 1, y: 0, z: 0 }), true);
   assert.equal(guard.canSee({ x: 1, y: 0, z: 1 }), true);
   assert.equal(guard.canSee({ x: 1, y: 0, z: 1.01 }), false);
@@ -382,12 +382,12 @@ test('guard vision uses facing, the full angle, distance and three-dimensional o
   assert.equal(guard.canSee({ x: 4, y: 0, z: 4 }), false);
   assert.equal(guard.canSee({ x: 1, y: 5, z: 0 }), false);
   assert.equal(guard.canSee(origin), true);
-  const allAround = new SpatialGuard([ground, wall], [], settings, { ...config, sightAngle: 360 }, settings.eyeHeight);
+  const allAround = new Guard([ground, wall], [], settings, { ...config, sightAngle: 360 }, settings.eyeHeight);
   assert.equal(allAround.canSee({ x: -1, y: 0, z: 0 }), true);
   assert.equal(allAround.canSee({ x: 4, y: 0, z: 0 }), false);
   guard.update(0, 0, { x: 1, y: 0, z: 0 });
   assert.equal(guard.mode, 'chase');
-  const immediate = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const immediate = new Guard([ground], [], settings, config, settings.eyeHeight);
   assert.equal(immediate.update(0, 0, origin), true);
 });
 
@@ -396,7 +396,7 @@ test('a guard behind a wall cannot detect the player until the line of sight cle
   const wall = { min: { x: 1, y: 0, z: -0.7 }, max: { x: 1.3, y: 3, z: 0.7 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = { ...secondLevel.guards[0], position: origin, patrol: [origin], reactionTime: 0 };
-  const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   const hidden = { x: 3, y: 0, z: 0 };
   assert.equal(guard.canSee(hidden), false);
   assert.equal(guard.update(0, 0.1, hidden), false);
@@ -413,7 +413,7 @@ test('guard follows its patrol and restores its initial facing on reset', () => 
   const config = {
     ...secondLevel.guards[0], position: origin, patrol: [origin, { x: 0, y: 0, z: 2 }], sightDistance: 1
   };
-  const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground], [], settings, config, settings.eyeHeight);
   assert.ok(guard.facing.z > 0.999);
   assert.equal(guard.canSee({ x: 0, y: 0, z: 0.5 }), true);
   for (let i = 0; i < 60; i++) guard.update(0.05, 0.05, { x: -8, y: 0, z: -8 });
@@ -430,7 +430,7 @@ test('patrolling guard turns at the configured speed before walking and its visi
     ...secondLevel.guards[0], position: origin, speed: 1, turnSpeed: 180, sightDistance: 1,
     patrol: [origin, { x: 1, y: 0, z: 0 }, { x: 1, y: 0, z: 1 }]
   };
-  const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground], [], settings, config, settings.eyeHeight);
   const far = { x: -8, y: 0, z: -8 };
   guard.update(1, 1, far);
   const corner = { ...guard.position };
@@ -453,7 +453,7 @@ test('guard takes the shortest turn across the angle wraparound', () => {
   const radians = Math.PI / 180;
   const target = { x: 2 * Math.cos(-170 * radians), y: 0, z: 2 * Math.sin(-170 * radians) };
   const config = { ...secondLevel.guards[0], position: origin, turnSpeed: 40, patrol: [origin, target] };
-  const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground], [], settings, config, settings.eyeHeight);
   guard.facing = { x: Math.cos(170 * radians), z: Math.sin(170 * radians) };
   guard.update(0.25, 0.25, { x: 8, y: 0, z: 8 });
   assert.ok(Math.abs(guard.facing.x + 1) < 1e-8);
@@ -470,7 +470,7 @@ test('turning vision detects a swept player between frames but not through a wal
     patrol: [origin, { x: 1, y: 0, z: 0 }, origin]
   };
   const player = { x: 1, y: 0, z: 1 };
-  const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground], [], settings, config, settings.eyeHeight);
   guard.update(1, 1, { x: -8, y: 0, z: -8 });
   assert.equal(guard.canSee(player), false);
   guard.update(1, 1, player);
@@ -478,13 +478,13 @@ test('turning vision detects a swept player between frames but not through a wal
   assert.ok(Math.abs(Math.atan2(guard.facing.z, guard.facing.x) - Math.PI / 4) < 1e-8);
   assert.equal(guard.canSee(player), true);
 
-  const blocked = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
+  const blocked = new Guard([ground, wall], [], settings, config, settings.eyeHeight);
   blocked.update(1, 1, { x: -8, y: 0, z: -8 });
   blocked.update(1, 1, player);
   assert.equal(blocked.mode, 'patrol');
   assert.ok(blocked.facing.x < -0.999);
 
-  const delayed = new SpatialGuard([ground], [], settings, { ...config, reactionTime: 1 }, settings.eyeHeight);
+  const delayed = new Guard([ground], [], settings, { ...config, reactionTime: 1 }, settings.eyeHeight);
   delayed.update(1, 1, { x: -8, y: 0, z: -8 });
   delayed.update(1, 1, player);
   assert.equal(delayed.mode, 'react');
@@ -501,7 +501,7 @@ test('chasing guard can move while turning at the configured speed', () => {
     ...secondLevel.guards[0], position: origin, speed: 1, turnSpeed: 180, reactionTime: 0,
     patrol: [origin, { x: 2, y: 0, z: 0 }]
   };
-  const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
+  const guard = new Guard([ground], [], settings, config, settings.eyeHeight);
   guard.update(0.05, 0.05, { x: 2, y: 0, z: 1 });
   assert.equal(guard.mode, 'chase');
   assert.ok(Math.abs(Math.atan2(guard.facing.z, guard.facing.x) - Math.PI / 20) < 1e-8);

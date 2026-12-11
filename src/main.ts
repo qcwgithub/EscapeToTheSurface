@@ -7,9 +7,9 @@ import guardPrefab from '../config/guard1.json';
 import cratePrefab from '../config/crate1.json';
 import housePrefab from '../config/house1.json';
 import mapConfig from '../config/map1.json';
-import { Guard } from './guard';
+import { LegacyGuard } from './legacy-guard';
 import { GuardMode } from './guard-mode';
-import { Player } from './player';
+import { LegacyPlayer } from './legacy-player';
 import { WorldGeometry } from './world-geometry';
 import type {
   CratePrefab,
@@ -339,8 +339,8 @@ import type {
   houses.forEach(createHouse);
 
   const patrol = map.patrol.points.map(toScene);
-  const player = new Player(scene, minerTexture, prefabs.player.speed, geometry);
-  const guard = new Guard(scene, prefabs.guard, {
+  const player = new LegacyPlayer(scene, minerTexture, prefabs.player.speed, geometry);
+  const guard = new LegacyGuard(scene, prefabs.guard, {
     geometry,
     patrol,
     getStatus: () => status.textContent ?? '',

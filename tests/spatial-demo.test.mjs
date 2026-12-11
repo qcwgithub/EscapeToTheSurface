@@ -1,14 +1,63 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
+import firstLevel from '../config/first-level-map.json' with { type: 'json' };
 import playerConfig from '../config/player1.json' with { type: 'json' };
 import { createMovementSettings, createSpatialWorld, isInsideArea } from '../src/spatial-demo-geometry.ts';
 import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
+import { GameMap } from '../src/map.ts';
+import { Player } from '../src/player.ts';
 
 const movementSettings = createMovementSettings(playerConfig, spatialMap.bounds);
 const solids = createSpatialWorld(spatialMap, playerConfig);
 const move = (position, dx, dz) => movePlayer(solids, position, dx, dz, movementSettings);
 const sight = (from, to) => hasSight(solids, from, to, 1.45, 1.45);
+
+test('runtime player uses map collision and can reset after moving', () => {
+  const map = new GameMap(firstLevel, playerConfig);
+  const start = firstLevel.presets.find(preset => preset.id === firstLevel.initialPreset).position;
+  const player = new Player(map, start);
+  player.move(1, 1, 1);
+  assert.ok(Math.abs(Math.hypot(player.position.x - start.x, player.position.z - start.z) -
+    playerConfig.speed) < 1e-6);
+  player.reset(start);
+  player.move(1, 0, 100);
+  assert.ok(player.position.x <= firstLevel.bounds.maxX - playerConfig.radius + 1e-6);
+  assert.ok(player.position.x > firstLevel.bounds.maxX - playerConfig.radius - 0.1);
+  player.reset(start);
+  assert.deepEqual(player.position, start);
+});
+
+test('runtime map advances and resets platforms while carrying multiple characters', () => {
+  const map = new GameMap(spatialMap, playerConfig);
+  const elevator = map.movingPlatforms.find(motion => motion.solid.id === 'elevator');
+  const independentMap = new GameMap(spatialMap, playerConfig);
+  const initialMin = { ...elevator.solid.min };
+  const characters = [
+    { x: -11.5, y: 0.2, z: 6 },
+    { x: -10.5, y: 0.2, z: 6 }
+  ];
+  let positions = map.updateMovingPlatforms(elevator.dwell, characters);
+  assert.deepEqual(positions, characters);
+  assert.equal(elevator.status, 'start');
+  positions = map.updateMovingPlatforms(0.5, positions);
+  assert.equal(elevator.status, 'forward');
+  for (const [index, position] of positions.entries()) {
+    assert.ok(Math.abs(position.y - characters[index].y - elevator.speed * 0.5) < 1e-6);
+  }
+  positions = map.updateMovingPlatforms(5, positions);
+  assert.equal(elevator.status, 'end');
+  positions = map.updateMovingPlatforms(elevator.dwell, positions);
+  assert.equal(elevator.status, 'end');
+  positions = map.updateMovingPlatforms(0.5, positions);
+  assert.equal(elevator.status, 'backward');
+  assert.ok(positions.every(position => position.y < 3));
+  map.reset();
+  assert.deepEqual(elevator.solid.min, initialMin);
+  assert.equal(elevator.status, 'start');
+  assert.equal(elevator.wait, elevator.dwell);
+  assert.deepEqual(independentMap.requireSolid('elevator').min, initialMin);
+});
 
 test('elevator carries a player up, permits walking off, then descends independently', () => {
   const world = createSpatialWorld(spatialMap, playerConfig);

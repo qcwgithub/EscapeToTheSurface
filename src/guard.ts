@@ -1,191 +1,290 @@
-import * as THREE from 'three';
-import { GuardMode } from './guard-mode';
-import type { WorldGeometry } from './world-geometry';
-import type { GuardPrefab, Point } from './world-types';
+import { containsFootprint, hasSight, movePlayer, sightFraction } from './spatial-geometry.ts';
+import { SpatialNavigation } from './spatial-navigation.ts';
+import type { MovementSettings, PointXZ, Position3, Solid } from './spatial-geometry.ts';
+import type { GuardConfig } from './guard-config';
 
-interface GuardWorld {
-  geometry: WorldGeometry;
-  patrol: Point[];
-  getStatus(): string;
-  setStatus(text: string): void;
-  onCaught(): void;
+export type GuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search';
+
+export function guardVisionBoundary(
+  solids: readonly Solid[], origin: Position3, facing: PointXZ,
+  angleDegrees: number, distance: number, guardEyeHeight: number, playerEyeHeight: number,
+  bounds: MovementSettings['bounds']
+): PointXZ[] {
+  const halfAngle = angleDegrees * Math.PI / 360;
+  const heading = Math.atan2(facing.z, facing.x);
+  const segments = Math.ceil(angleDegrees / 2);
+  const offsets = Array.from({ length: segments + 1 }, (_, index) =>
+    -halfAngle + 2 * halfAngle * index / segments);
+  offsets.push(0);
+  const addCorner = (corner: PointXZ): void => {
+    const direction = Math.atan2(corner.z - origin.z, corner.x - origin.x) - heading;
+    const offset = Math.atan2(Math.sin(direction), Math.cos(direction));
+    for (const adjustment of [-0.0001, 0, 0.0001]) {
+      let candidate = offset + adjustment;
+      if (angleDegrees === 360) candidate = Math.atan2(Math.sin(candidate), Math.cos(candidate));
+      if (candidate > -halfAngle && candidate < halfAngle) offsets.push(candidate);
+    }
+  };
+  for (const x of [bounds.minX, bounds.maxX]) {
+    for (const z of [bounds.minZ, bounds.maxZ]) addCorner({ x, z });
+  }
+  for (const solid of solids) {
+    const corners = solid.footprint ? [...solid.footprint] : [
+      { x: solid.min.x, z: solid.min.z }, { x: solid.min.x, z: solid.max.z },
+      { x: solid.max.x, z: solid.min.z }, { x: solid.max.x, z: solid.max.z }
+    ];
+    if (solid.ramp && solid.ramp.heightAtMinX !== solid.ramp.heightAtMaxX &&
+        guardEyeHeight === playerEyeHeight) {
+      const { heightAtMinX, heightAtMaxX } = solid.ramp;
+      const fraction = (origin.y + guardEyeHeight - heightAtMinX) / (heightAtMaxX - heightAtMinX);
+      if (fraction > 0 && fraction < 1) {
+        const x = solid.min.x + (solid.max.x - solid.min.x) * fraction;
+        corners.push({ x, z: solid.min.z }, { x, z: solid.max.z });
+      }
+    }
+    corners.forEach(addCorner);
+  }
+  offsets.sort((a, b) => a - b);
+  return offsets.map(offset => {
+    const direction = heading + offset;
+    const dx = Math.cos(direction), dz = Math.sin(direction);
+    let limit = distance;
+    if (dx > 1e-12) limit = Math.min(limit, (bounds.maxX - origin.x) / dx);
+    if (dx < -1e-12) limit = Math.min(limit, (bounds.minX - origin.x) / dx);
+    if (dz > 1e-12) limit = Math.min(limit, (bounds.maxZ - origin.z) / dz);
+    if (dz < -1e-12) limit = Math.min(limit, (bounds.minZ - origin.z) / dz);
+    limit = Math.max(0, limit);
+    const end = {
+      x: origin.x + dx * limit,
+      y: origin.y,
+      z: origin.z + dz * limit
+    };
+    const fraction = sightFraction(solids, origin, end, guardEyeHeight, playerEyeHeight);
+    return { x: origin.x + (end.x - origin.x) * fraction, z: origin.z + (end.z - origin.z) * fraction };
+  });
 }
 
 export class Guard {
-  readonly object: THREE.Group;
-  private mode = GuardMode.Patrol;
+  position: Position3;
+  facing: PointXZ;
+  mode: GuardMode = 'patrol';
+  status = '守卫巡逻中';
+  private readonly config: GuardConfig;
+  private readonly solids: readonly Solid[];
+  private readonly moving: readonly Solid[];
+  private readonly settings: MovementSettings;
+  private readonly playerEyeHeight: number;
+  private readonly navigation: SpatialNavigation;
   private patrolIndex = 0;
-  private lastSeen: Point | null = null;
-  private target: Point | null = null;
-  private path: Point[] = [];
-  private replan = 0;
-  private searchIndex = 0;
+  private previousMode: GuardMode = 'patrol';
   private reactionLeft = 0;
   private reactionDuration = 0;
-  private reactionPreviousMode: GuardMode | null = null;
-  private reactionPreviousStatus = '';
   private memoryElapsed = 0;
+  private lastSeen: Position3 | null = null;
+  private target: Position3 | null = null;
+  private path: Position3[] | null = null;
+  private replan = 0;
+  private searchIndex = 0;
 
   constructor(
-    scene: THREE.Scene,
-    private readonly prefab: GuardPrefab,
-    private readonly world: GuardWorld
+    solids: readonly Solid[], moving: readonly Solid[], settings: MovementSettings,
+    config: GuardConfig, playerEyeHeight: number
   ) {
-    this.object = new THREE.Group();
-    const bodyMaterial = new THREE.MeshStandardMaterial({ color: prefab.bodyColor, roughness: 0.85 });
-    const headMaterial = new THREE.MeshStandardMaterial({ color: prefab.headColor });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.95, 10), bodyMaterial);
-    body.position.y = 0.55;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), headMaterial);
-    head.position.y = 1.48;
-    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.32, 0.16, 10), bodyMaterial);
-    hat.position.y = 1.77;
-    this.object.add(body, head, hat);
-    scene.add(this.object);
+    this.solids = solids;
+    this.moving = moving;
+    this.settings = settings;
+    this.config = config;
+    this.playerEyeHeight = playerEyeHeight;
+    this.position = { ...config.position };
+    this.facing = this.initialFacing();
+    this.navigation = new SpatialNavigation(solids.filter(solid => !moving.includes(solid)), settings);
   }
 
-  get position(): THREE.Vector3 {
-    return this.object.position;
-  }
-
-  get visible(): boolean {
-    return this.object.visible;
-  }
-
-  set visible(value: boolean) {
-    this.object.visible = value;
-  }
-
-  get alertMode(): GuardMode {
-    return this.mode;
+  private initialFacing(): PointXZ {
+    const next = this.config.patrol.find(point =>
+      Math.hypot(point.x - this.config.position.x, point.z - this.config.position.z) > 1e-6);
+    if (!next) return { x: 1, z: 0 };
+    const dx = next.x - this.config.position.x, dz = next.z - this.config.position.z;
+    const length = Math.hypot(dx, dz);
+    return { x: dx / length, z: dz / length };
   }
 
   get alertProgress(): number {
-    if (this.mode === GuardMode.React) {
+    if (this.mode === 'react') {
       return this.reactionDuration > 0 ? 1 - this.reactionLeft / this.reactionDuration : 1;
     }
-    return this.prefab.memoryDuration > 0
-      ? Math.min(1, this.memoryElapsed / this.prefab.memoryDuration) : 1;
+    if (this.mode === 'chase') return 1;
+    return this.config.memoryDuration > 0 ? Math.max(0, 1 - this.memoryElapsed / this.config.memoryDuration) : 0;
   }
 
-  reset(position: Point): void {
-    this.position.set(position.x, this.world.geometry.groundHeight(position.x, position.z), position.z);
-    this.visible = true;
-    this.mode = GuardMode.Patrol;
+  reset(): void {
+    this.position = { ...this.config.position };
+    this.facing = this.initialFacing();
+    this.mode = 'patrol';
+    this.status = '守卫巡逻中';
     this.patrolIndex = 0;
-    this.lastSeen = null;
-    this.target = null;
-    this.path = [];
-    this.replan = 0;
-    this.searchIndex = 0;
+    this.previousMode = 'patrol';
     this.reactionLeft = 0;
     this.reactionDuration = 0;
-    this.reactionPreviousMode = null;
-    this.reactionPreviousStatus = '';
     this.memoryElapsed = 0;
+    this.lastSeen = null;
+    this.target = null;
+    this.path = null;
+    this.replan = 0;
+    this.searchIndex = 0;
   }
 
-  update(dt: number, elapsed: number, player: Point): void {
-    const seen = this.world.geometry.hasLineOfSight(this.position, player, this.prefab.sightDistance);
-    if (seen && this.prefab.alertness > 0 && this.mode !== GuardMode.Chase) {
-      if (this.mode !== GuardMode.React) {
-        this.reactionPreviousMode = this.mode;
-        this.reactionPreviousStatus = this.world.getStatus();
-        this.reactionDuration = 5 * (10 - this.prefab.alertness) / 9;
+  canSee(player: Position3): boolean {
+    const dx = player.x - this.position.x, dz = player.z - this.position.z;
+    const horizontalDistance = Math.hypot(dx, dz);
+    if (Math.hypot(dx, player.y - this.position.y, dz) > this.config.sightDistance) return false;
+    if (horizontalDistance > 1e-6 && this.config.sightAngle < 360 &&
+        dx * this.facing.x + dz * this.facing.z <
+          horizontalDistance * Math.cos(this.config.sightAngle * Math.PI / 360) - 1e-9) return false;
+    return hasSight(this.solids, this.position, player, this.config.eyeHeight, this.playerEyeHeight);
+  }
+
+  private plan(target: Position3): void {
+    this.target = { ...target };
+    this.path = this.navigation.findPath(this.position, target);
+    this.replan = 0.7;
+  }
+
+  private reached(target: Position3): boolean {
+    return Math.hypot(this.position.x - target.x, this.position.z - target.z) < 0.05 &&
+      Math.abs(this.position.y - target.y) < 0.05;
+  }
+
+  private observePlayer(player: Position3, elapsed: number): void {
+    if (this.mode !== 'chase') {
+      if (this.mode !== 'react') {
+        this.previousMode = this.mode;
+        this.reactionDuration = this.config.reactionTime;
         this.reactionLeft = this.reactionDuration;
-        this.mode = GuardMode.React;
-        this.world.setStatus('看守正在反应');
+        this.mode = 'react';
+        this.status = '守卫正在反应';
       } else {
         this.reactionLeft = Math.max(0, this.reactionLeft - elapsed);
       }
       if (this.reactionLeft > 0) return;
-      this.mode = GuardMode.Chase;
+      this.mode = 'chase';
       this.replan = 0;
-    } else if (!seen && this.mode === GuardMode.React) {
-      this.mode = this.reactionPreviousMode ?? GuardMode.Patrol;
-      this.world.setStatus(this.reactionPreviousStatus);
-      this.reactionLeft = 0;
-      this.reactionDuration = 0;
-      this.reactionPreviousMode = null;
     }
-    if (seen && this.mode === GuardMode.Chase) {
-      this.memoryElapsed = 0;
-      this.lastSeen = { x: player.x, z: player.z };
-      this.world.setStatus('看守发现了你！');
-      if (this.world.geometry.isSegmentClear(this.position, this.lastSeen)) {
-        this.target = this.lastSeen;
-        this.path = [this.lastSeen];
-        this.replan = 0;
-      } else {
-        this.replan -= dt;
-        if (this.replan <= 0) {
-          this.setTarget(this.lastSeen);
-          this.replan = 0.35;
-        }
-      }
-    } else if (this.mode === GuardMode.Chase) {
-      if (!this.lastSeen) throw new Error('Guard entered chase without a last-seen player position.');
-      this.mode = GuardMode.Investigate;
-      this.setTarget(this.lastSeen);
-      this.memoryElapsed = 0;
-      this.world.setStatus('脱离视线，看守正在搜索');
-    }
-    if (!seen && (this.mode === GuardMode.Investigate || this.mode === GuardMode.Search)) {
-      this.memoryElapsed = Math.min(this.prefab.memoryDuration, this.memoryElapsed + dt);
-      if (this.memoryElapsed >= this.prefab.memoryDuration) {
-        this.mode = GuardMode.Idle;
-        this.target = null;
-        this.path = [];
-        this.world.setStatus('看守忘记了你，正在发呆');
-      }
-    }
-    if (this.mode === GuardMode.Patrol && !this.target) this.setTarget(this.world.patrol[this.patrolIndex]);
-    if (this.path.length) {
-      const next = this.path[0];
-      const dx = next.x - this.position.x, dz = next.z - this.position.z;
-      const distance = Math.hypot(dx, dz);
-      const step = this.prefab.speed * dt;
-      if (distance <= step) {
-        this.position.x = next.x;
-        this.position.z = next.z;
-        this.position.y = this.world.geometry.groundHeight(next.x, next.z);
-        this.path.shift();
-      } else {
-        this.position.x += dx / distance * step;
-        this.position.z += dz / distance * step;
-        this.position.y = this.world.geometry.groundHeight(this.position.x, this.position.z);
-      }
-    } else if (this.mode === GuardMode.Patrol) {
-      this.patrolIndex = (this.patrolIndex + 1) % this.world.patrol.length;
-      this.target = null;
-    } else if (this.mode === GuardMode.Investigate) {
-      this.mode = GuardMode.Search;
-      this.searchIndex = 0;
-      this.target = null;
-    } else if (this.mode === GuardMode.Search && !this.target) {
-      if (!this.lastSeen) throw new Error('Guard entered search without a last-seen player position.');
-      const cell = this.world.geometry.cellAt(this.lastSeen.x, this.lastSeen.z);
-      const candidates = [[1, 0], [0, 1], [-1, 0], [0, -1]]
-        .map(([dx, dz]) => ({ x: cell.x + dx, z: cell.z + dz }))
-        .filter(point => this.world.geometry.isWalkable(point.x, point.z));
-      if (candidates.length) {
-        const destination = candidates[this.searchIndex % candidates.length];
-        this.setTarget(this.world.geometry.centerOfCell(destination.x, destination.z));
-        this.searchIndex++;
-      }
-    } else if (this.mode === GuardMode.Search && !this.path.length) {
-      this.target = null;
-    }
-    if (this.mode === GuardMode.Chase &&
-        Math.hypot(player.x - this.position.x, player.z - this.position.z) < 0.75 &&
-        this.world.geometry.hasLineOfSight(this.position, player, this.prefab.sightDistance)) {
-      this.world.onCaught();
-    }
+    this.memoryElapsed = 0;
+    this.lastSeen = { ...player };
+    this.status = '守卫发现了你！';
+    if (!this.replan) this.plan(player);
   }
 
-  private setTarget(point: Point): void {
-    this.target = point;
-    this.path = this.world.geometry.findPath(this.position, point);
-    if (this.path.length > 1 && this.world.geometry.isSegmentClear(this.position, this.path[1])) this.path.shift();
+  private walk(dt: number, player: Position3): boolean {
+    while (this.path?.length && this.reached(this.path[0])) this.path.shift();
+    const next = this.path?.[0];
+    if (!next) return false;
+    const dx = next.x - this.position.x, dz = next.z - this.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 1e-8) return false;
+    const heading = Math.atan2(this.facing.z, this.facing.x);
+    const targetHeading = Math.atan2(dz, dx);
+    const difference = Math.atan2(Math.sin(targetHeading - heading), Math.cos(targetHeading - heading));
+    const turnRate = this.config.turnSpeed * Math.PI / 180;
+    const turn = Math.min(Math.abs(difference), turnRate * dt);
+    const direction = Math.sign(difference);
+
+    // Detect a player swept by the view even if both frame endpoints miss them.
+    if (this.mode !== 'chase' && turn > 0) {
+      const bearing = Math.atan2(player.z - this.position.z, player.x - this.position.x);
+      const relative = ((direction * (bearing - heading)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      const entry = relative - this.config.sightAngle * Math.PI / 360;
+      if (entry >= 0 && entry <= turn) {
+        const angle = heading + direction * entry;
+        this.facing = { x: Math.cos(angle), z: Math.sin(angle) };
+        if (this.canSee(player)) return true;
+      }
+    }
+
+    const angle = heading + direction * turn;
+    this.facing = { x: Math.cos(angle), z: Math.sin(angle) };
+    if (this.mode === 'patrol') {
+      const turnTime = Math.abs(difference) / turnRate;
+      if (turnTime >= dt) return false;
+      dt -= turnTime;
+    }
+    const step = Math.min(distance, this.config.speed * dt);
+    const moved = movePlayer(this.solids, this.position, dx / distance * step, dz / distance * step, this.settings);
+    const boarding = this.moving.some(platform =>
+      Math.abs(moved.y - platform.max.y) < 1e-6 && containsFootprint(platform, moved.x, moved.z) &&
+      !(Math.abs(this.position.y - platform.max.y) < 1e-6 &&
+        containsFootprint(platform, this.position.x, this.position.z)));
+    if (!boarding) this.position = moved;
+    return false;
   }
+
+  update(dt: number, elapsed: number, player: Position3): boolean {
+    const seen = this.canSee(player);
+    this.replan = Math.max(0, this.replan - dt);
+    if (seen) {
+      this.observePlayer(player, elapsed);
+      if (this.mode === 'react') return false;
+    } else if (!seen && this.mode === 'react') {
+      this.mode = this.previousMode;
+      this.reactionLeft = 0;
+      this.reactionDuration = 0;
+      this.status = this.mode === 'patrol' ? '守卫巡逻中' : '守卫正在搜索';
+    }
+
+    if (!seen && this.mode === 'chase') {
+      if (!this.lastSeen) throw new Error('Guard has no last-seen position');
+      this.mode = 'investigate';
+      this.memoryElapsed = 0;
+      this.status = '脱离视线，守卫正在搜索';
+      this.plan(this.lastSeen);
+    }
+
+    if (!seen && (this.mode === 'investigate' || this.mode === 'search')) {
+      this.memoryElapsed += elapsed;
+      if (this.memoryElapsed >= this.config.memoryDuration) {
+        this.mode = 'patrol';
+        this.target = null;
+        this.path = null;
+        this.status = '守卫巡逻中';
+      }
+    }
+
+    if (this.mode === 'patrol') {
+      if (!this.target) this.plan(this.config.patrol[this.patrolIndex]);
+      if (this.target && this.reached(this.target)) {
+        this.patrolIndex = (this.patrolIndex + 1) % this.config.patrol.length;
+        this.plan(this.config.patrol[this.patrolIndex]);
+      }
+    } else if (this.mode === 'investigate' && this.target && this.reached(this.target)) {
+      this.mode = 'search';
+      this.target = null;
+      this.path = null;
+      this.searchIndex = 0;
+    } else if (this.mode === 'search' &&
+        (!this.target || this.reached(this.target) || (!this.path && !this.replan))) {
+      if (!this.lastSeen) throw new Error('Guard has no search position');
+      const offsets = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      const [dx, dz] = offsets[this.searchIndex % offsets.length];
+      this.searchIndex++;
+      this.plan({ x: this.lastSeen.x + dx, y: this.lastSeen.y, z: this.lastSeen.z + dz });
+    }
+    if (this.target && !this.path && !this.replan) this.plan(this.target);
+    const seenDuringTurn = this.walk(dt, player);
+    if (!seen && (seenDuringTurn || this.canSee(player))) this.observePlayer(player, 0);
+
+    return this.mode === 'chase' && this.canSee(player) &&
+      Math.abs(player.y - this.position.y) < this.settings.maxStep &&
+      Math.hypot(player.x - this.position.x, player.z - this.position.z) < this.config.catchDistance;
+  }
+}
+
+export function updateGuards(
+  guards: readonly Guard[], dt: number, elapsed: number, player: Position3
+): boolean {
+  let caught = false;
+  for (const guard of guards) {
+    if (guard.update(dt, elapsed, player)) caught = true;
+  }
+  return caught;
 }

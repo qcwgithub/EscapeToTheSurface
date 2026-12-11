@@ -53,4 +53,4 @@
 - `movingPlatforms` 引用可站立的矩形盒体，`axis` 为 `x` 或 `y`；起点是盒体 `min` 在该轴上的值，`end` 是终点绝对坐标，`speed` 为米/秒，`wait` 为两端停靠秒数。外观配置的 `platformStatuses` 依次填写起点、终点及去程、返程的显示文字。
 - `areas` 定义内部范围；外观配置的 `fadeAreas` 用区域和物体 ID 指定进入区域时需要淡出的物体。`levels` 依顺序匹配玩家所在的物体顶面，`legend` 可以引用物体显示其高度。更改布局时，需要同步检查楼梯与平台的连接、移动台的两端、起点、巡逻点、出口、区域和显示文字；目前不会自动校验路线。
 
-空间计算位于 [spatial-geometry.ts](./src/spatial-geometry.ts)，不依赖 Three.js 或浏览器；[spatial-demo-geometry.ts](./src/spatial-demo-geometry.ts) 将地图数据转换为独立的场景实例。[spatial-navigation.ts](./src/spatial-navigation.ts) 和 [spatial-guard.ts](./src/spatial-guard.ts) 实现守卫寻路与行为。移植到 Cocos 时可复用这些数据和计算，但仍需对接配置加载、坐标、输入、移动平台往返和渲染。
+运行时的 [map.ts](./src/map.ts)、[player.ts](./src/player.ts) 和 [guard.ts](./src/guard.ts) 分别管理地图、玩家和守卫；[spatial-geometry.ts](./src/spatial-geometry.ts) 和 [spatial-navigation.ts](./src/spatial-navigation.ts) 提供空间计算与寻路。这些逻辑不依赖 Three.js 或浏览器；渲染、输入和界面仍在入口层。移植到 Cocos 时可复用这些数据和计算，但仍需对接配置加载、坐标、输入和渲染。

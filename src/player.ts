@@ -1,44 +1,23 @@
-import * as THREE from 'three';
-import type { WorldGeometry } from './world-geometry';
-import type { Point } from './world-types';
+import type { GameMap } from './map.ts';
+import type { Position3 } from './spatial-geometry.ts';
 
 export class Player {
-  readonly object: THREE.Group;
+  position: Position3;
+  private readonly map: GameMap;
 
-  constructor(
-    scene: THREE.Scene,
-    texture: THREE.Texture,
-    private readonly speed: number,
-    private readonly geometry: WorldGeometry
-  ) {
-    this.object = new THREE.Group();
-    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), new THREE.MeshBasicMaterial({
-      map: texture, transparent: false, alphaTest: 0.2, depthWrite: true
-    }));
-    sprite.position.y = 0.9;
-    this.object.add(sprite);
-    scene.add(this.object);
+  constructor(map: GameMap, initialPosition: Position3) {
+    this.map = map;
+    this.position = { ...initialPosition };
   }
 
-  get position(): THREE.Vector3 {
-    return this.object.position;
-  }
-
-  reset(position: Point): void {
-    this.position.set(position.x, this.geometry.groundHeight(position.x, position.z), position.z);
+  reset(position: Position3): void {
+    this.position = { ...position };
   }
 
   move(directionX: number, directionZ: number, dt: number): void {
-    const magnitude = Math.hypot(directionX, directionZ);
-    if (!magnitude) return;
-
-    const dx = directionX / magnitude * this.speed * dt;
-    const dz = directionZ / magnitude * this.speed * dt;
-    const moveTo = (x: number, z: number): void => {
-      if (!this.geometry.canTraverse(this.position, { x, z })) return;
-      this.position.set(x, this.geometry.groundHeight(x, z), z);
-    };
-    moveTo(this.position.x + dx, this.position.z);
-    moveTo(this.position.x, this.position.z + dz);
+    const length = Math.hypot(directionX, directionZ);
+    if (!length) return;
+    const distance = this.map.movement.speed * dt;
+    this.position = this.map.move(this.position, directionX / length * distance, directionZ / length * distance);
   }
 }

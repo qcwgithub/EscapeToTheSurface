@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import playerConfig from '../config/player1.json';
-import { createMovementSettings, createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
+import { isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
 import { collectNearbyItems, isAtExit, isCollectionComplete } from './spatial-collect';
-import { guardVisionBoundary, SpatialGuard, updateGuards } from './spatial-guard';
+import { guardVisionBoundary, Guard, updateGuards } from './guard';
+import { GameMap } from './map';
+import { Player } from './player';
 import { spatialMaps } from './spatial-map-catalog';
-import { containsFootprint, hasSight, movePlatformWithCharacters, movePlayer } from './spatial-geometry';
+import { containsFootprint, hasSight } from './spatial-geometry';
 import type { Position3 } from './spatial-geometry';
 
 function requireElement<T extends HTMLElement>(selector: string): T {
@@ -58,8 +60,9 @@ const { visual } = spatialMap;
 const escape = spatialMap.game.exit;
 const collection = spatialMap.game.collect;
 const timed = spatialMap.game.timeLimit !== undefined;
-const movementSettings = createMovementSettings(playerConfig, spatialMap.bounds);
-const solids = createSpatialWorld(spatialMap, playerConfig);
+const gameMap = new GameMap(spatialMap, playerConfig);
+const movementSettings = gameMap.movement;
+const solids = gameMap.solids;
 timerStatus.hidden = !timed;
 hudTimerRow.hidden = !timed;
 hudCollection.hidden = !collection;
@@ -78,9 +81,7 @@ for (const item of spatialMaps) {
 }
 mapSelect.value = selectedMap.filename;
 function requireSolid(id: string): DemoSolid {
-  const solid = solids.find(item => item.id === id);
-  if (!solid) throw new Error(`Missing solid: ${id}`);
-  return solid;
+  return gameMap.requireSolid(id);
 }
 const colors: Record<string, string> = visual.colors;
 function validateColor(color: string, name: string): string {
@@ -226,14 +227,14 @@ for (const item of visual.legend) {
   legend.append(entry);
 }
 
-const player = new THREE.Group();
+const playerVisual = new THREE.Group();
 const characterGeometry = new THREE.CylinderGeometry(
   movementSettings.radius, movementSettings.radius, movementSettings.height, 16
 );
 const playerBody = new THREE.Mesh(characterGeometry, materialFor('player'));
 playerBody.position.y = movementSettings.height / 2;
 playerBody.castShadow = true;
-player.add(playerBody);
+playerVisual.add(playerBody);
 const playerShadow = new THREE.Mesh(
   new THREE.CircleGeometry(0.35, 20),
   new THREE.MeshBasicMaterial({ color: 0x253c32, transparent: true, opacity: 0.35, depthWrite: false })
@@ -241,12 +242,12 @@ const playerShadow = new THREE.Mesh(
 playerShadow.rotation.x = -Math.PI / 2;
 playerShadow.scale.y = 0.7;
 playerShadow.position.y = 0.012;
-player.add(playerShadow);
-scene.add(player);
+playerVisual.add(playerShadow);
+scene.add(playerVisual);
 
-const movingSolids = spatialMap.movingPlatforms.map(motion => requireSolid(motion.solid));
+const movingSolids = gameMap.movingPlatforms.map(motion => motion.solid);
 const guards = spatialMap.guards.map(config => {
-  const ai = new SpatialGuard(solids, movingSolids, movementSettings, config, movementSettings.eyeHeight);
+  const ai = new Guard(solids, movingSolids, movementSettings, config, movementSettings.eyeHeight);
   const object = new THREE.Group();
   const body = new THREE.Mesh<THREE.CylinderGeometry, THREE.Material>(characterGeometry, materialFor('guard'));
   const occludedMaterial = new THREE.MeshBasicMaterial({
@@ -328,11 +329,12 @@ function platformCenter(platform: DemoSolid): Position3 {
 const initialPreset = spatialMap.presets.find(preset => preset.id === spatialMap.initialPreset)?.position;
 if (!initialPreset) throw new Error('The starting position must be fixed');
 const initialPosition: Position3 = initialPreset;
-let position: Position3 = { ...initialPosition };
+const player = new Player(gameMap, initialPosition);
 let state: 'ready' | 'playing' | 'finished' | 'explore' = 'ready';
 let timeLeft = spatialMap.game.timeLimit ?? 0;
 let lastFrame = 0;
-const cameraTarget = new THREE.Vector3(position.x, position.y + visual.camera.targetHeight, position.z);
+const cameraTarget = new THREE.Vector3(player.position.x, player.position.y + visual.camera.targetHeight,
+  player.position.z);
 const target = new THREE.Vector3();
 const keys = new Set<string>();
 const ray = new THREE.Raycaster();
@@ -345,43 +347,18 @@ const fadeMeshes = visualSolids.filter(item => item.solid.kind !== 'ground');
 const meshes = fadeMeshes.map(item => item.mesh);
 const lookup = new Map<THREE.Object3D, VisualSolid>(fadeMeshes.map(item => [item.mesh, item]));
 
-interface MovingDemoPlatform {
-  solid: DemoSolid;
-  visual: VisualSolid;
-  axis: 'x' | 'y';
-  start: number;
-  end: number;
-  direction: 1 | -1;
-  speed: number;
-  wait: number;
-  dwell: number;
-  status: HTMLElement;
-  stations: [string, string];
-  directions: [string, string];
-  initialMin: Position3;
-  initialMax: Position3;
-  initialVisualPosition: THREE.Vector3;
-}
-
-const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(motion => {
-  const solid = requireSolid(motion.solid);
-  const visual = visualSolids.find(item => item.solid === solid);
-  if (!visual) throw new Error(`Missing moving platform visual: ${solid.id}`);
-  if (motion.axis !== 'x' && motion.axis !== 'y') throw new Error(`Invalid platform axis: ${motion.solid}`);
-  const labels = visualConfigPlatformStatus(motion.solid);
+const movingPlatformVisuals = gameMap.movingPlatforms.map(motion => {
+  const visual = visualSolids.find(item => item.solid === motion.solid);
+  if (!visual) throw new Error(`Missing moving platform visual: ${motion.solid.id}`);
+  const labels = visualConfigPlatformStatus(motion.solid.id);
   const entry = document.createElement('span');
   const value = document.createElement('strong');
   value.textContent = labels.stations[0];
-  value.id = motion.solid === 'elevator' ? 'elevator-status' :
-    motion.solid === 'rail-platform' ? 'rail-status' : `${motion.solid}-status`;
+  value.id = motion.solid.id === 'elevator' ? 'elevator-status' :
+    motion.solid.id === 'rail-platform' ? 'rail-status' : `${motion.solid.id}-status`;
   entry.append(document.createTextNode(`${labels.label} `), value);
   status.append(entry);
-  return {
-    solid, visual, axis: motion.axis, start: solid.min[motion.axis], end: motion.end,
-    direction: 1, speed: motion.speed, wait: motion.wait, dwell: motion.wait, status: value,
-    stations: [labels.stations[0], labels.stations[1]], directions: [labels.directions[0], labels.directions[1]],
-    initialMin: { ...solid.min }, initialMax: { ...solid.max }, initialVisualPosition: visual.mesh.position.clone()
-  };
+  return { motion, visual, labels, status: value, initialVisualPosition: visual.mesh.position.clone() };
 });
 function visualConfigPlatformStatus(id: string): (typeof visual.platformStatuses)[number] {
   const labels = visual.platformStatuses.find(item => item.solid === id);
@@ -403,41 +380,28 @@ const fadeAreas = visual.fadeAreas.map(item => {
   return { area, solids: areaSolids };
 });
 
-function updateMovingPlatforms(dt: number): void {
-  for (const motion of movingPlatforms) {
-    const station = motion.direction === 1 ? 0 : 1;
-    if (motion.wait > 0) {
-      motion.wait = Math.max(0, motion.wait - dt);
-      motion.status.textContent = motion.stations[station];
-      continue;
-    }
-    const targetValue = motion.direction === 1 ? motion.end : motion.start;
-    const remaining = Math.abs(targetValue - motion.solid.min[motion.axis]);
-    const distance = Math.min(motion.speed * dt, remaining);
-    const delta: Position3 = { x: 0, y: 0, z: 0 };
-    delta[motion.axis] = Math.sign(targetValue - motion.solid.min[motion.axis]) * distance;
-    const characters = [position, ...guardAIs.map(guard => guard.position)];
-    const moved = movePlatformWithCharacters(solids, motion.solid, characters, delta, movementSettings);
-    position = moved.positions[0];
-    guardAIs.forEach((guard, index) => { guard.position = moved.positions[index + 1]; });
-    motion.visual.mesh.position[motion.axis] += moved.displacement[motion.axis];
-    motion.visual.mesh.updateMatrixWorld();
-    const actual = Math.abs(moved.displacement[motion.axis]);
-    if (actual < distance - 1e-6) {
-      motion.status.textContent = '受阻';
-    } else if (remaining - actual <= 1e-6) {
-      motion.direction = motion.direction === 1 ? -1 : 1;
-      motion.wait = motion.dwell;
-      motion.status.textContent = motion.stations[1 - station];
-    } else {
-      motion.status.textContent = motion.directions[station];
-    }
+function syncMovingPlatformVisuals(): void {
+  for (const { motion, visual, labels, status, initialVisualPosition } of movingPlatformVisuals) {
+    visual.mesh.position.copy(initialVisualPosition);
+    visual.mesh.position[motion.axis] += motion.solid.min[motion.axis] - motion.initialMin[motion.axis];
+    visual.mesh.updateMatrixWorld();
+    status.textContent = motion.status === 'start' ? labels.stations[0] :
+      motion.status === 'end' ? labels.stations[1] :
+        motion.status === 'forward' ? labels.directions[0] :
+          motion.status === 'backward' ? labels.directions[1] : '受阻';
   }
 }
 
+function updateMovingPlatforms(dt: number): void {
+  const positions = gameMap.updateMovingPlatforms(dt, [player.position, ...guardAIs.map(guard => guard.position)]);
+  player.position = positions[0];
+  guardAIs.forEach((guard, index) => { guard.position = positions[index + 1]; });
+  syncMovingPlatformVisuals();
+}
+
 function resetTo(preset: Position3): void {
-  position = { ...preset };
-  cameraTarget.set(position.x, position.y + visual.camera.targetHeight, position.z);
+  player.reset(preset);
+  cameraTarget.set(player.position.x, player.position.y + visual.camera.targetHeight, player.position.z);
   keys.clear();
 }
 
@@ -456,7 +420,7 @@ for (const preset of spatialMap.presets) {
 }
 
 function updateCamera(dt: number): void {
-  target.set(position.x, position.y + visual.camera.targetHeight, position.z);
+  target.set(player.position.x, player.position.y + visual.camera.targetHeight, player.position.z);
   cameraTarget.lerp(target, 1 - Math.exp(-visual.camera.smooth * dt));
   camera.position.set(cameraTarget.x, cameraTarget.y + visual.camera.elevation, cameraTarget.z + visual.camera.distance);
   camera.lookAt(cameraTarget);
@@ -475,14 +439,14 @@ function updateOcclusion(dt: number): void {
   const obscuring = new Set<VisualSolid>();
   for (const x of [-0.3, 0, 0.3]) {
     for (const y of [0.3, 0.9, 1.5]) {
-      for (const hit of castTowardCamera(position.x + x, position.y + y, position.z)) {
+      for (const hit of castTowardCamera(player.position.x + x, player.position.y + y, player.position.z)) {
         const item = lookup.get(hit.object);
         if (item) obscuring.add(item);
       }
     }
   }
   for (const { area, solids: areaSolids } of fadeAreas) {
-    if (isInsideArea(position, area)) {
+    if (isInsideArea(player.position, area)) {
       for (const solid of areaSolids) obscuring.add(solid);
     }
   }
@@ -508,9 +472,9 @@ function updateGuardsVisuals(): void {
   for (const { config, ai, object, body, occludedMaterial, vision, visionVertices, marker, alert } of guards) {
     const guardPosition = ai.position;
     object.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
-    const visible = hasSight(solids, position, guardPosition, movementSettings.eyeHeight, config.eyeHeight);
+    const visible = hasSight(solids, player.position, guardPosition, movementSettings.eyeHeight, config.eyeHeight);
     anyVisible ||= visible;
-    anySeeingPlayer ||= state === 'playing' && ai.canSee(position);
+    anySeeingPlayer ||= state === 'playing' && ai.canSee(player.position);
     body.material = visible ? materialFor('guard') : occludedMaterial;
     body.castShadow = visible;
     marker.hidden = true;
@@ -600,15 +564,8 @@ function updateObjective(): void {
 }
 
 function resetWorld(): void {
-  for (const motion of movingPlatforms) {
-    motion.solid.min = { ...motion.initialMin };
-    motion.solid.max = { ...motion.initialMax };
-    motion.visual.mesh.position.copy(motion.initialVisualPosition);
-    motion.visual.mesh.updateMatrixWorld();
-    motion.direction = 1;
-    motion.wait = motion.dwell;
-    motion.status.textContent = motion.stations[0];
-  }
+  gameMap.reset();
+  syncMovingPlatformVisuals();
   guardAIs.forEach(guard => guard.reset());
   resetTo(initialPosition);
   collected.clear();
@@ -622,12 +579,12 @@ function resetWorld(): void {
 function updateExitDirection(): void {
   if (!escape || !collection || collected.size < collection.target || state !== 'playing') return;
   exitScreen.set(escape.position.x, escape.position.y, escape.position.z).project(camera);
-  playerScreen.set(position.x, position.y, position.z).project(camera);
+  playerScreen.set(player.position.x, player.position.y, player.position.z).project(camera);
   const dx = (exitScreen.x - playerScreen.x) * view.clientWidth;
   const dy = (exitScreen.y - playerScreen.y) * view.clientHeight;
   hudArrow.style.transform = `rotate(${Math.atan2(dx, dy)}rad)`;
   hudDistance.textContent = `${Math.hypot(
-    escape.position.x - position.x, escape.position.y - position.y, escape.position.z - position.z
+    escape.position.x - player.position.x, escape.position.y - player.position.y, escape.position.z - player.position.z
   ).toFixed(1)} 米`;
 }
 
@@ -709,32 +666,30 @@ function frame(now: number): void {
   if (state === 'playing' || state === 'explore') {
     const dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
     const dz = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
-    const length = Math.hypot(dx, dz);
     updateMovingPlatforms(dt);
-    if (length) position = movePlayer(solids, position, dx / length * movementSettings.speed * dt,
-      dz / length * movementSettings.speed * dt, movementSettings);
+    player.move(dx, dz, dt);
     if (state === 'playing') {
-      const caught = updateGuards(guardAIs, dt, elapsed, position);
+      const caught = updateGuards(guardAIs, dt, elapsed, player.position);
       const activeGuard = guardAIs.find(guard => guard.mode === 'chase') ??
         guardAIs.find(guard => guard.mode === 'react') ??
         guardAIs.find(guard => guard.mode === 'investigate' || guard.mode === 'search') ?? guardAIs[0];
       if (caught) {
         finish('被守卫抓住了');
       } else if (collection) {
-        const newItems = collectNearbyItems(position, collection.positions, collection.radius,
+        const newItems = collectNearbyItems(player.position, collection.positions, collection.radius,
           movementSettings.maxStep, collected, collection.target);
         for (const index of newItems) {
           collectibleMeshes[index].visible = false;
         }
         if (newItems.length) updateObjective();
-        if (isCollectionComplete(position, collected.size, collection.target, escape, movementSettings.maxStep)) {
+        if (isCollectionComplete(player.position, collected.size, collection.target, escape, movementSettings.maxStep)) {
           finish(escape ? '成功撤离' : '收集完成，过关');
         } else {
           gameStatus.textContent = activeGuard ? activeGuard.status :
             escape && collected.size >= collection.target ? '前往撤离点' : '收集物品';
         }
       } else if (escape) {
-        if (isAtExit(position, escape, movementSettings.maxStep)) {
+        if (isAtExit(player.position, escape, movementSettings.maxStep)) {
           finish('成功抵达逃生点');
         } else if (activeGuard) {
           gameStatus.textContent = activeGuard.status;
@@ -742,11 +697,11 @@ function frame(now: number): void {
       }
     }
   }
-  player.position.set(position.x, position.y, position.z);
-  coordinates.textContent = `X ${position.x.toFixed(1)}  Y ${position.y.toFixed(2)}  Z ${(-position.z).toFixed(1)} 米`;
+  playerVisual.position.set(player.position.x, player.position.y, player.position.z);
+  coordinates.textContent = `X ${player.position.x.toFixed(1)}  Y ${player.position.y.toFixed(2)}  Z ${(-player.position.z).toFixed(1)} 米`;
   level.textContent = levels.find(item =>
-    Math.abs(position.y - item.solid.max.y) < 1e-6 &&
-    containsFootprint(item.solid, position.x, position.z))?.label || '楼梯';
+    Math.abs(player.position.y - item.solid.max.y) < 1e-6 &&
+    containsFootprint(item.solid, player.position.x, player.position.z))?.label || '楼梯';
   updateCamera(dt);
   updateExitDirection();
   updateOcclusion(dt);
