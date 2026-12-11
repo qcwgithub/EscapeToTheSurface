@@ -56,7 +56,7 @@
     ]
   }],
   "game": {
-    "timeLimit": 300,
+    "timeLimit": 60,
     "exit": { "label": "撤离点", "position": { "x": -7.5, "y": 0, "z": 5 }, "radius": 0.9 },
     "collect": {
       "target": 3,

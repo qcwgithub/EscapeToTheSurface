@@ -34,7 +34,7 @@
   "bounds": { "minX": -8, "maxX": 8, "minZ": -6, "maxZ": 6 },
   "guards": [],
   "game": {
-    "timeLimit": 300,
+    "timeLimit": 60,
     "exit": { "label": "撤离点", "position": { "x": -6.5, "y": 0, "z": 3 }, "radius": 0.9 },
     "collect": {
       "target": 3,

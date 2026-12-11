@@ -40,7 +40,7 @@ const hudHint = requireElement<HTMLElement>('#hud-hint');
 const mapSelect = requireElement<HTMLSelectElement>('#map-select');
 const startButton = requireElement<HTMLButtonElement>('#start');
 const exploreButton = requireElement<HTMLButtonElement>('#explore');
-const endGameButton = requireElement<HTMLButtonElement>('#end-game');
+const endExploreButton = requireElement<HTMLButtonElement>('#end-explore');
 const timer = requireElement<HTMLElement>('#timer');
 const timerStatus = requireElement<HTMLElement>('#timer-status');
 const objective = requireElement<HTMLElement>('#objective');
@@ -682,8 +682,7 @@ function startGame(): void {
   controls.hidden = true;
   message.hidden = true;
   gameHud.hidden = false;
-  endGameButton.textContent = '结束游戏';
-  endGameButton.hidden = false;
+  endExploreButton.hidden = true;
   gameStatus.textContent = guards.length ? '守卫巡逻中' : '收集物品';
 }
 
@@ -694,8 +693,7 @@ function exploreMap(): void {
   controls.hidden = false;
   message.hidden = true;
   gameHud.hidden = true;
-  endGameButton.textContent = '结束观察';
-  endGameButton.hidden = false;
+  endExploreButton.hidden = false;
   gameStatus.textContent = '自由观察';
 }
 
@@ -706,7 +704,7 @@ function finish(text: string): void {
   messageText.textContent = text;
   message.hidden = false;
   gameHud.hidden = true;
-  endGameButton.hidden = true;
+  endExploreButton.hidden = true;
   controls.hidden = true;
   guards.forEach(guard => { guard.alert.hidden = true; });
   keys.clear();
@@ -732,8 +730,9 @@ window.addEventListener('blur', () => keys.clear());
 window.addEventListener('resize', resize);
 startButton.addEventListener('click', startGame);
 exploreButton.addEventListener('click', exploreMap);
-endGameButton.addEventListener('click', () =>
-  finish(state === 'explore' ? '已结束观察。' : '本次游戏已结束。'));
+endExploreButton.addEventListener('click', () => {
+  if (state === 'explore') finish('已结束观察。');
+});
 mapSelect.addEventListener('change', () => {
   const url = new URL(location.href);
   url.searchParams.set('map', mapSelect.value);
