@@ -1,15 +1,44 @@
 {
   "name": "02 · 守卫巡逻",
-  "visual": "second-level-visual.json",
-  "movement": {
-    "radius": 0.28,
-    "height": 1.8,
-    "maxStep": 0.26,
-    "bounds": { "minX": -9, "maxX": 9, "minZ": -7, "maxZ": 7 },
-    "speed": 2.9,
-    "eyeHeight": 1.45
+  "visual": {
+    "background": "#263b32",
+    "colors": {
+      "ground": "#91b28a",
+      "wall": "#98a797",
+      "player": "#75c9e6",
+      "guard": "#b96657",
+      "collectible": "#f2cd59",
+      "exit": "#70e5c1"
+    },
+    "lighting": {
+      "sky": "#e4f0e2",
+      "ground": "#57644e",
+      "ambientIntensity": 2,
+      "sun": "#ffedc9",
+      "sunIntensity": 1.5,
+      "sunPosition": { "x": -8, "y": 24, "z": 14 }
+    },
+    "grid": { "solid": "ground", "spacing": 2, "offsetY": 0.01, "color": "#547658", "opacity": 0.35 },
+    "stairsStepsPerUnit": 3,
+    "camera": { "verticalSpan": 15, "targetHeight": 0.7, "elevation": 16, "distance": 16, "smooth": 10 },
+    "legend": [
+      { "kind": "player", "label": "玩家" },
+      { "kind": "guard", "label": "守卫" },
+      { "kind": "collectible", "label": "可拾取物品" },
+      { "kind": "exit", "label": "撤离点（集齐后开启）" },
+      { "kind": "wall", "label": "墙" }
+    ],
+    "levels": [
+      { "solid": "ground", "label": "地面" }
+    ],
+    "platformStatuses": [],
+    "fadeAreas": [],
+    "occlusionGroups": [
+      { "label": "墙淡出", "kinds": ["wall"] }
+    ]
   },
-  "guard": {
+  "bounds": { "minX": -9, "maxX": 9, "minZ": -7, "maxZ": 7 },
+  "guards": [{
     "position": { "x": 1, "y": 0, "z": 2.5 },
     "eyeHeight": 1.45,
     "speed": 1.3,
@@ -25,7 +54,7 @@
       { "x": 5, "y": 0, "z": 5 },
       { "x": 1, "y": 0, "z": 5 }
     ]
-  },
+  }],
   "game": {
     "timeLimit": 300,
     "exit": { "label": "撤离点", "position": { "x": -7.5, "y": 0, "z": 5 }, "radius": 0.9 },

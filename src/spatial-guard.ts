@@ -1,7 +1,7 @@
 import { containsFootprint, hasSight, movePlayer, sightFraction } from './spatial-geometry.ts';
 import { SpatialNavigation } from './spatial-navigation.ts';
 import type { MovementSettings, PointXZ, Position3, Solid } from './spatial-geometry.ts';
-import type { SpatialDemoMap } from './spatial-demo-geometry.ts';
+import type { GuardConfig } from './guard-config';
 
 export type SpatialGuardMode = 'patrol' | 'react' | 'chase' | 'investigate' | 'search';
 
@@ -69,7 +69,7 @@ export class SpatialGuard {
   facing: PointXZ;
   mode: SpatialGuardMode = 'patrol';
   status = '守卫巡逻中';
-  private readonly config: NonNullable<SpatialDemoMap['guard']>;
+  private readonly config: GuardConfig;
   private readonly solids: readonly Solid[];
   private readonly moving: readonly Solid[];
   private readonly settings: MovementSettings;
@@ -88,7 +88,7 @@ export class SpatialGuard {
 
   constructor(
     solids: readonly Solid[], moving: readonly Solid[], settings: MovementSettings,
-    config: NonNullable<SpatialDemoMap['guard']>, playerEyeHeight: number
+    config: GuardConfig, playerEyeHeight: number
   ) {
     this.solids = solids;
     this.moving = moving;
@@ -277,4 +277,14 @@ export class SpatialGuard {
       Math.abs(player.y - this.position.y) < this.settings.maxStep &&
       Math.hypot(player.x - this.position.x, player.z - this.position.z) < this.config.catchDistance;
   }
+}
+
+export function updateGuards(
+  guards: readonly SpatialGuard[], dt: number, elapsed: number, player: Position3
+): boolean {
+  let caught = false;
+  for (const guard of guards) {
+    if (guard.update(dt, elapsed, player)) caught = true;
+  }
+  return caught;
 }

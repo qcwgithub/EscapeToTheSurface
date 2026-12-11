@@ -3,15 +3,84 @@ import test from 'node:test';
 import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
 import firstLevel from '../config/first-level-map.json' with { type: 'json' };
 import secondLevel from '../config/second-level-map.json' with { type: 'json' };
-import { createSpatialWorld } from '../src/spatial-demo-geometry.ts';
+import playerConfig from '../config/player1.json' with { type: 'json' };
+import { createMovementSettings, createSpatialWorld } from '../src/spatial-demo-geometry.ts';
 import { collectNearbyItems, isCollectionComplete } from '../src/spatial-collect.ts';
-import { guardVisionBoundary, SpatialGuard } from '../src/spatial-guard.ts';
+import { guardVisionBoundary, SpatialGuard, updateGuards } from '../src/spatial-guard.ts';
 import { SpatialNavigation } from '../src/spatial-navigation.ts';
 import { hasSight, movePlatformWithCharacters, movePlayer } from '../src/spatial-geometry.ts';
 
-const settings = spatialMap.movement;
-const staticWorld = () => createSpatialWorld(spatialMap)
+const settings = createMovementSettings(playerConfig, spatialMap.bounds);
+const firstLevelSettings = createMovementSettings(playerConfig, firstLevel.bounds);
+const secondLevelSettings = createMovementSettings(playerConfig, secondLevel.bounds);
+const staticWorld = () => createSpatialWorld(spatialMap, playerConfig)
   .filter(solid => !spatialMap.movingPlatforms.some(motion => motion.solid === solid.id));
+
+test('all maps use the shared player dimensions with their own boundaries', () => {
+  const player = { ...playerConfig, radius: playerConfig.radius + 0.1 };
+  for (const map of [firstLevel, secondLevel, spatialMap]) {
+    const world = createSpatialWorld(map, player);
+    const movement = createMovementSettings(player, map.bounds);
+    const start = map.presets.find(preset => preset.id === map.initialPreset).position;
+    const moved = movePlayer(world, start, 100, 0, movement);
+    assert.ok(moved.x <= map.bounds.maxX - player.radius + 1e-6);
+    if (map === firstLevel) assert.ok(moved.x > map.bounds.maxX - player.radius - 0.1);
+    assert.deepEqual(movement.bounds, map.bounds);
+    assert.notEqual(movement.bounds, map.bounds);
+  }
+});
+
+test('invalid shared player parameters, map bounds and embedded visuals are rejected', () => {
+  for (const field of ['radius', 'height', 'maxStep', 'speed', 'eyeHeight']) {
+    const player = { ...playerConfig, [field]: 0 };
+    assert.throws(() => createSpatialWorld(firstLevel, player), /Invalid character movement/);
+  }
+  const map = structuredClone(firstLevel);
+  map.bounds.maxX = map.bounds.minX;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid character movement/);
+  map.bounds = firstLevel.bounds;
+  map.visual = 'first-level-visual.json';
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid map name or visual configuration/);
+});
+
+test('guard arrays validate each guard and its patrol positions', () => {
+  const map = structuredClone(secondLevel);
+  map.guards.push(structuredClone(map.guards[0]));
+  assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
+  map.guards[1].sightAngle = 0;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guard configuration: 2/);
+  map.guards[1].sightAngle = 90;
+  map.guards[1].patrol[0].y = 100;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Position is not on a walkable surface: guard 2 patrol 1/);
+  map.guards = null;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guards configuration/);
+  delete map.guards;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guards configuration/);
+  map.guards = [];
+  assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
+});
+
+test('multiple guards update independently and any guard can catch the player', () => {
+  const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
+  const catcherStart = { x: 0, y: 0, z: 0 };
+  const walkerStart = { x: -3, y: 0, z: 0 };
+  const common = { ...secondLevel.guards[0], sightAngle: 360, sightDistance: 1, reactionTime: 0, speed: 1 };
+  const catcher = new SpatialGuard([ground], [], settings,
+    { ...common, position: catcherStart, patrol: [catcherStart] }, settings.eyeHeight);
+  const walker = new SpatialGuard([ground], [], settings,
+    { ...common, position: walkerStart, patrol: [walkerStart, { x: -2, y: 0, z: 0 }] }, settings.eyeHeight);
+  const player = { x: 0.4, y: 0, z: 0 };
+  assert.equal(updateGuards([], 0.1, 0.1, player), false);
+  assert.equal(updateGuards([walker], 0.1, 0.1, player), false);
+  const beforeCatch = walker.position.x;
+  assert.equal(updateGuards([catcher, walker], 0.1, 0.1, player), true);
+  assert.equal(catcher.mode, 'chase');
+  assert.ok(walker.position.x > beforeCatch);
+  catcher.reset();
+  walker.reset();
+  assert.deepEqual(catcher.position, catcherStart);
+  assert.deepEqual(walker.position, walkerStart);
+});
 
 test('spatial navigation connects the bridge and the ground through a staircase', () => {
   const world = staticWorld();
@@ -30,7 +99,7 @@ test('spatial navigation connects the bridge and the ground through a staircase'
 });
 
 test('default escape point is reachable from the starting point', () => {
-  const world = createSpatialWorld(spatialMap);
+  const world = createSpatialWorld(spatialMap, playerConfig);
   const start = spatialMap.presets.find(preset => preset.id === spatialMap.initialPreset).position;
   let position = movePlayer(world, start, 0, -3, settings);
   position = movePlayer(world, position, 21.9, 0, settings);
@@ -43,80 +112,80 @@ test('default escape point is reachable from the starting point', () => {
 test('invalid game locations are reported before the game starts', () => {
   const map = structuredClone(spatialMap);
   map.game.exit.position.y = 100;
-  assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: exit/);
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Position is not on a walkable surface: exit/);
 });
 
 test('first level items are reachable and can only be collected once at the same height', () => {
-  const world = createSpatialWorld(firstLevel);
+  const world = createSpatialWorld(firstLevel, playerConfig);
   const { collect } = firstLevel.game;
   const collected = new Set();
   let position = firstLevel.presets.find(preset => preset.id === firstLevel.initialPreset).position;
-  assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius, firstLevel.movement.maxStep,
+  assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius, firstLevelSettings.maxStep,
     collected, collect.target), []);
   const first = collect.positions[0];
   assert.deepEqual(collectNearbyItems({ ...first, y: 1 }, collect.positions, collect.radius,
-    firstLevel.movement.maxStep, collected, collect.target), []);
+    firstLevelSettings.maxStep, collected, collect.target), []);
   for (const [index, item] of collect.positions.entries()) {
-    position = movePlayer(world, position, item.x - position.x, item.z - position.z, firstLevel.movement);
+    position = movePlayer(world, position, item.x - position.x, item.z - position.z, firstLevelSettings);
     assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
-      firstLevel.movement.maxStep, collected, collect.target), [index]);
+      firstLevelSettings.maxStep, collected, collect.target), [index]);
     assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
-      firstLevel.movement.maxStep, collected, collect.target), []);
+      firstLevelSettings.maxStep, collected, collect.target), []);
     assert.equal(collected.size, index + 1);
   }
   assert.equal(collected.size, collect.target);
   collected.clear();
   assert.deepEqual(collectNearbyItems(position, collect.positions, collect.radius,
-    firstLevel.movement.maxStep, collected, collect.target), [collect.positions.length - 1]);
+    firstLevelSettings.maxStep, collected, collect.target), [collect.positions.length - 1]);
   collected.clear();
   assert.deepEqual(collectNearbyItems(position, [position, position], collect.radius,
-    firstLevel.movement.maxStep, collected, 1), [0]);
+    firstLevelSettings.maxStep, collected, 1), [0]);
 });
 
 test('collection objectives reject unreachable items and impossible targets', () => {
   const map = structuredClone(firstLevel);
   map.game.collect.positions[0].y = 100;
-  assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: collectible 1/);
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Position is not on a walkable surface: collectible 1/);
   map.game.collect.positions[0].y = 0;
   map.game.collect.target = map.game.collect.positions.length + 1;
-  assert.throws(() => createSpatialWorld(map), /Invalid collection objective/);
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid collection objective/);
 });
 
 test('first level requires the items and then a reachable exit on the same level', () => {
-  const world = createSpatialWorld(firstLevel);
+  const world = createSpatialWorld(firstLevel, playerConfig);
   const { collect, exit } = firstLevel.game;
-  const tolerance = firstLevel.movement.maxStep;
+  const tolerance = firstLevelSettings.maxStep;
   assert.equal(isCollectionComplete(exit.position, 0, collect.target, exit, tolerance), false);
   let position = collect.positions[collect.positions.length - 1];
   assert.equal(isCollectionComplete(position, collect.target, collect.target, exit, tolerance), false);
   assert.equal(isCollectionComplete({ ...exit.position, y: 1 }, collect.target, collect.target, exit, tolerance), false);
   position = movePlayer(world, position, exit.position.x - position.x, exit.position.z - position.z,
-    firstLevel.movement);
+    firstLevelSettings);
   assert.equal(isCollectionComplete(position, collect.target, collect.target, exit, tolerance), true);
   assert.equal(isCollectionComplete(collect.positions[0], collect.target, collect.target, undefined, tolerance), true);
 
   const map = structuredClone(firstLevel);
   map.game.exit.position.y = 100;
-  assert.throws(() => createSpatialWorld(map), /Position is not on a walkable surface: exit/);
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Position is not on a walkable surface: exit/);
 });
 
 test('collection levels accept a positive countdown and can still be untimed', () => {
   for (const map of [firstLevel, secondLevel]) {
     assert.equal(map.game.timeLimit, 300);
-    assert.doesNotThrow(() => createSpatialWorld(map));
+    assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
   }
   const map = structuredClone(firstLevel);
   for (const invalid of [0, -1, Infinity]) {
     map.game.timeLimit = invalid;
-    assert.throws(() => createSpatialWorld(map), /Invalid time limit/);
+    assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid time limit/);
   }
   delete map.game.timeLimit;
-  assert.doesNotThrow(() => createSpatialWorld(map));
+  assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
 });
 
 test('second level connects its items and exit and the guard can catch the player', () => {
-  const world = createSpatialWorld(secondLevel);
-  const navigation = new SpatialNavigation(world, secondLevel.movement);
+  const world = createSpatialWorld(secondLevel, playerConfig);
+  const navigation = new SpatialNavigation(world, secondLevelSettings);
   const start = secondLevel.presets.find(preset => preset.id === secondLevel.initialPreset).position;
   const destinations = [...secondLevel.game.collect.positions, secondLevel.game.exit.position];
   let position = start;
@@ -124,26 +193,26 @@ test('second level connects its items and exit and the guard can catch the playe
     const path = navigation.findPath(position, destination);
     assert.ok(path);
     for (const point of path) {
-      position = movePlayer(world, position, point.x - position.x, point.z - position.z, secondLevel.movement);
+      position = movePlayer(world, position, point.x - position.x, point.z - position.z, secondLevelSettings);
       assert.ok(Math.hypot(position.x - point.x, position.y - point.y, position.z - point.z) < 1e-5);
     }
     assert.ok(Math.hypot(position.x - destination.x, position.z - destination.z) < 1e-5);
   }
 
-  const guard = new SpatialGuard(world, [], secondLevel.movement, secondLevel.guard,
-    secondLevel.movement.eyeHeight);
+  const guard = new SpatialGuard(world, [], secondLevelSettings, secondLevel.guards[0],
+    secondLevelSettings.eyeHeight);
   assert.equal(guard.canSee(start), false);
   assert.equal(guard.canSee({ x: -4, y: 0, z: 2.5 }), false);
   let caught = false;
   for (let i = 0; i < 80 && !caught; i++) {
-    caught = guard.update(0.05, 0.05, secondLevel.guard.position);
+    caught = guard.update(0.05, 0.05, secondLevel.guards[0].position);
   }
   assert.equal(caught, true);
 });
 
 test('guard detects, descends the stairs and catches a visible player', () => {
   const world = staticWorld();
-  const config = { ...spatialMap.guard, position: { x: -6.8, y: 3, z: 0 }, reactionTime: 0, speed: 2 };
+  const config = { ...spatialMap.guards[0], position: { x: -6.8, y: 3, z: 0 }, reactionTime: 0, speed: 2 };
   const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
   const player = { x: -10.8, y: 0.15, z: 0 };
   assert.equal(guard.canSee(player), true);
@@ -158,7 +227,7 @@ test('guard reaction resets when sight is broken and search uses last seen posit
   const wall = { min: { x: -0.1, y: 0, z: -2 }, max: { x: 0.1, y: 3, z: 2 }, walkable: false };
   const world = [ground, wall];
   const config = {
-    ...spatialMap.guard, position: { x: -2, y: 0, z: 0 }, patrol: [{ x: -2, y: 0, z: 0 }],
+    ...spatialMap.guards[0], position: { x: -2, y: 0, z: 0 }, patrol: [{ x: -2, y: 0, z: 0 }],
     reactionTime: 2, memoryDuration: 1
   };
   const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
@@ -184,7 +253,7 @@ test('guard resumes the interrupted patrol after searching behind a wall', () =>
   const wall = { min: { x: 1.9, y: 0, z: -2 }, max: { x: 2.1, y: 3, z: 2 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, patrol: [origin, { x: 4, y: 0, z: 0 }],
+    ...secondLevel.guards[0], position: origin, patrol: [origin, { x: 4, y: 0, z: 0 }],
     sightAngle: 360, reactionTime: 0, memoryDuration: 2
   };
   const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
@@ -224,7 +293,7 @@ test('guard skips an unreachable search point instead of repeatedly walking into
   const wall = { min: { x: 1.9, y: 0, z: -2 }, max: { x: 2.1, y: 3, z: 2 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, patrol: [origin],
+    ...secondLevel.guards[0], position: origin, patrol: [origin],
     sightAngle: 360, reactionTime: 0, memoryDuration: 6
   };
   const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
@@ -242,9 +311,9 @@ test('guard skips an unreachable search point instead of repeatedly walking into
 });
 
 test('second-level guard resumes patrol after its configured search time', () => {
-  const world = createSpatialWorld(secondLevel);
-  const guard = new SpatialGuard(world, [], secondLevel.movement, secondLevel.guard,
-    secondLevel.movement.eyeHeight);
+  const world = createSpatialWorld(secondLevel, playerConfig);
+  const guard = new SpatialGuard(world, [], secondLevelSettings, secondLevel.guards[0],
+    secondLevelSettings.eyeHeight);
   const far = { x: -7, y: 0, z: 2 };
   for (let i = 0; i < 10; i++) guard.update(0.05, 0.05, far);
   const visible = { x: 4, y: 0, z: 2.5 };
@@ -265,7 +334,7 @@ test('zero guard memory resumes patrol immediately after losing sight', () => {
   const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
   const wall = { min: { x: 1.9, y: 0, z: -2 }, max: { x: 2.1, y: 3, z: 2 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
-  const config = { ...secondLevel.guard, position: origin, patrol: [origin], reactionTime: 0, memoryDuration: 0 };
+  const config = { ...secondLevel.guards[0], position: origin, patrol: [origin], reactionTime: 0, memoryDuration: 0 };
   const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
   guard.update(0, 0, { x: 1, y: 0, z: 0 });
   assert.equal(guard.mode, 'chase');
@@ -275,7 +344,7 @@ test('zero guard memory resumes patrol immediately after losing sight', () => {
 
 test('a floor blocks detection and capture between overlapping levels', () => {
   const world = staticWorld();
-  const config = { ...spatialMap.guard, position: { x: 0, y: 3, z: 2 }, reactionTime: 0 };
+  const config = { ...spatialMap.guards[0], position: { x: 0, y: 3, z: 2 }, reactionTime: 0 };
   const guard = new SpatialGuard(world, [], settings, config, settings.eyeHeight);
   const player = { x: 0, y: 0, z: 2 };
   assert.equal(guard.canSee(player), false);
@@ -287,7 +356,7 @@ test('guard does not board a moving platform while following a route', () => {
   const ground = { min: { x: -5, y: -1, z: -5 }, max: { x: 5, y: 0, z: 5 }, walkable: true };
   const platform = { min: { x: 0, y: 0, z: -1 }, max: { x: 1, y: 0.2, z: 1 }, walkable: true };
   const config = {
-    ...spatialMap.guard, position: { x: -1, y: 0, z: 0 }, patrol: [{ x: 2, y: 0, z: 0 }],
+    ...spatialMap.guards[0], position: { x: -1, y: 0, z: 0 }, patrol: [{ x: 2, y: 0, z: 0 }],
     sightDistance: 1
   };
   const guard = new SpatialGuard([ground, platform], [platform], settings, config, settings.eyeHeight);
@@ -301,7 +370,7 @@ test('guard vision uses facing, the full angle, distance and three-dimensional o
   const wall = { min: { x: 2, y: 0, z: -0.5 }, max: { x: 2.2, y: 3, z: 0.5 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...spatialMap.guard, position: origin, patrol: [origin, { x: 1, y: 0, z: 0 }],
+    ...spatialMap.guards[0], position: origin, patrol: [origin, { x: 1, y: 0, z: 0 }],
     sightAngle: 90, sightDistance: 5, reactionTime: 0
   };
   const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
@@ -326,7 +395,7 @@ test('a guard behind a wall cannot detect the player until the line of sight cle
   const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
   const wall = { min: { x: 1, y: 0, z: -0.7 }, max: { x: 1.3, y: 3, z: 0.7 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
-  const config = { ...secondLevel.guard, position: origin, patrol: [origin], reactionTime: 0 };
+  const config = { ...secondLevel.guards[0], position: origin, patrol: [origin], reactionTime: 0 };
   const guard = new SpatialGuard([ground, wall], [], settings, config, settings.eyeHeight);
   const hidden = { x: 3, y: 0, z: 0 };
   assert.equal(guard.canSee(hidden), false);
@@ -342,7 +411,7 @@ test('guard follows its patrol and restores its initial facing on reset', () => 
   const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, patrol: [origin, { x: 0, y: 0, z: 2 }], sightDistance: 1
+    ...secondLevel.guards[0], position: origin, patrol: [origin, { x: 0, y: 0, z: 2 }], sightDistance: 1
   };
   const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
   assert.ok(guard.facing.z > 0.999);
@@ -358,7 +427,7 @@ test('patrolling guard turns at the configured speed before walking and its visi
   const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, speed: 1, turnSpeed: 180, sightDistance: 1,
+    ...secondLevel.guards[0], position: origin, speed: 1, turnSpeed: 180, sightDistance: 1,
     patrol: [origin, { x: 1, y: 0, z: 0 }, { x: 1, y: 0, z: 1 }]
   };
   const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
@@ -383,7 +452,7 @@ test('guard takes the shortest turn across the angle wraparound', () => {
   const origin = { x: 0, y: 0, z: 0 };
   const radians = Math.PI / 180;
   const target = { x: 2 * Math.cos(-170 * radians), y: 0, z: 2 * Math.sin(-170 * radians) };
-  const config = { ...secondLevel.guard, position: origin, turnSpeed: 40, patrol: [origin, target] };
+  const config = { ...secondLevel.guards[0], position: origin, turnSpeed: 40, patrol: [origin, target] };
   const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
   guard.facing = { x: Math.cos(170 * radians), z: Math.sin(170 * radians) };
   guard.update(0.25, 0.25, { x: 8, y: 0, z: 8 });
@@ -397,7 +466,7 @@ test('turning vision detects a swept player between frames but not through a wal
   const wall = { min: { x: 0.6, y: 0, z: 0.5 }, max: { x: 1.4, y: 3, z: 0.6 }, walkable: false };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, speed: 1, turnSpeed: 180, reactionTime: 0,
+    ...secondLevel.guards[0], position: origin, speed: 1, turnSpeed: 180, reactionTime: 0,
     patrol: [origin, { x: 1, y: 0, z: 0 }, origin]
   };
   const player = { x: 1, y: 0, z: 1 };
@@ -429,7 +498,7 @@ test('chasing guard can move while turning at the configured speed', () => {
   const ground = { min: { x: -10, y: -1, z: -10 }, max: { x: 10, y: 0, z: 10 }, walkable: true };
   const origin = { x: 0, y: 0, z: 0 };
   const config = {
-    ...secondLevel.guard, position: origin, speed: 1, turnSpeed: 180, reactionTime: 0,
+    ...secondLevel.guards[0], position: origin, speed: 1, turnSpeed: 180, reactionTime: 0,
     patrol: [origin, { x: 2, y: 0, z: 0 }]
   };
   const guard = new SpatialGuard([ground], [], settings, config, settings.eyeHeight);
@@ -503,14 +572,14 @@ test('invalid guard sight angles, reaction times and turn speeds are rejected', 
   ]) {
     for (const value of values) {
       const map = structuredClone(secondLevel);
-      map.guard[field] = value;
-      assert.throws(() => createSpatialWorld(map), /Invalid guard configuration/);
+      map.guards[0][field] = value;
+      assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guard configuration/);
     }
   }
   const map = structuredClone(secondLevel);
-  map.guard.reactionTime = 0;
-  map.guard.sightAngle = 360;
-  assert.doesNotThrow(() => createSpatialWorld(map));
+  map.guards[0].reactionTime = 0;
+  map.guards[0].sightAngle = 360;
+  assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
 });
 
 test('moving platforms stop for another character and carry both riders', () => {
@@ -523,4 +592,20 @@ test('moving platforms stop for another character and carry both riders', () => 
     [carried.positions[0], { x: 3, y: 0, z: 0.5 }], { x: 2, y: 0, z: 0 }, settings);
   assert.ok(blocked.displacement.x < 1);
   assert.ok(platform.max.x <= 3 - settings.radius + 1e-6);
+});
+
+test('moving platforms carry the player and multiple guards together', () => {
+  const platform = { min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 0.2, z: 2 }, walkable: true };
+  const characters = [
+    { x: 0.4, y: 0.2, z: 0.4 },
+    { x: 1, y: 0.2, z: 1 },
+    { x: 1.6, y: 0.2, z: 1.6 }
+  ];
+  const moved = movePlatformWithCharacters([platform], platform, characters, { x: 1, y: 0, z: 0 }, settings);
+  assert.equal(moved.positions.length, characters.length);
+  for (const [index, position] of moved.positions.entries()) {
+    assert.ok(Math.abs(position.x - characters[index].x - 1) < 1e-6);
+    assert.equal(position.y, characters[index].y);
+    assert.equal(position.z, characters[index].z);
+  }
 });

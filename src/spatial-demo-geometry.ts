@@ -1,68 +1,11 @@
 import { standableHeights } from './spatial-geometry.ts';
-import type { MovementSettings, PointXZ, Position3, Solid } from './spatial-geometry';
+import type { MapConfig, DemoArea, SolidDefinition } from './map-config';
+import type { PlayerConfig } from './player-config';
+import type { MovementSettings, Position3, Solid } from './spatial-geometry';
 
 export interface DemoSolid extends Solid {
   id: string;
   kind: string;
-}
-
-interface SolidDefinition {
-  id: string;
-  kind: string;
-  walkable: boolean;
-  min?: Position3;
-  max?: Position3;
-  minY?: number;
-  maxY?: number;
-  footprint?: PointXZ[];
-  ramp?: { heightAtMinX: number; heightAtMaxX: number };
-}
-
-export interface DemoArea {
-  id: string;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  maxY: number;
-}
-
-export interface DemoExit {
-  label: string;
-  position: Position3;
-  radius: number;
-}
-
-export interface SpatialDemoMap {
-  name: string;
-  visual: string;
-  movement: MovementSettings & { speed: number; eyeHeight: number };
-  guard?: {
-    position: Position3;
-    eyeHeight: number;
-    speed: number;
-    turnSpeed: number;
-    sightDistance: number;
-    sightAngle: number;
-    reactionTime: number;
-    memoryDuration: number;
-    catchDistance: number;
-    patrol: Position3[];
-  };
-  game: {
-    timeLimit: number;
-    exit: DemoExit;
-    collect?: never;
-  } | {
-    collect: { target: number; radius: number; positions: Position3[] };
-    timeLimit?: number;
-    exit?: DemoExit;
-  };
-  solids: SolidDefinition[];
-  movingPlatforms: { solid: string; axis: string; end: number; speed: number; wait: number }[];
-  areas: DemoArea[];
-  initialPreset: string;
-  presets: { id: string; label: string; position?: Position3; platform?: string }[];
 }
 
 const isPosition = (point: Position3 | undefined): point is Position3 =>
@@ -114,24 +57,38 @@ function createSolid(definition: SolidDefinition): DemoSolid {
   return { id, kind, walkable, min: { ...min }, max: { ...max }, ...(ramp && { ramp: { ...ramp } }) };
 }
 
-export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
-  const { movement, guard } = map;
-  if (!map.name || !map.visual ||
-    ![movement.radius, movement.height, movement.maxStep, movement.speed, movement.eyeHeight]
-      .every(value => Number.isFinite(value) && value > 0) ||
-    !Object.values(movement.bounds).every(Number.isFinite) ||
-    movement.bounds.minX >= movement.bounds.maxX || movement.bounds.minZ >= movement.bounds.maxZ) {
+export function createMovementSettings(
+  player: PlayerConfig, bounds: MapConfig['bounds']
+): MovementSettings & Pick<PlayerConfig, 'speed' | 'eyeHeight'> {
+  if (!player || ![player.radius, player.height, player.maxStep, player.speed, player.eyeHeight]
+      .every(value => Number.isFinite(value) && value > 0) || !bounds ||
+    ![bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ].every(Number.isFinite) ||
+    bounds.minX >= bounds.maxX || bounds.minZ >= bounds.maxZ) {
     throw new Error('Invalid character movement or bounds configuration');
   }
-  if (guard !== undefined && (!guard ||
+  return {
+    radius: player.radius, height: player.height, maxStep: player.maxStep,
+    speed: player.speed, eyeHeight: player.eyeHeight, bounds: { ...bounds }
+  };
+}
+
+export function createSpatialWorld(map: MapConfig, player: PlayerConfig): DemoSolid[] {
+  if (!map.name || !map.visual || typeof map.visual !== 'object' || Array.isArray(map.visual)) {
+    throw new Error('Invalid map name or visual configuration');
+  }
+  const movement = createMovementSettings(player, map.bounds);
+  if (!Array.isArray(map.guards)) throw new Error('Invalid guards configuration: expected an array');
+  for (const [index, guard] of map.guards.entries()) {
+    if (!guard ||
       ![guard.eyeHeight, guard.speed, guard.turnSpeed, guard.sightDistance, guard.catchDistance]
         .every(value => Number.isFinite(value) && value > 0) ||
       !isPosition(guard.position) || !Number.isFinite(guard.sightAngle) ||
       guard.sightAngle <= 0 || guard.sightAngle > 360 ||
       !Number.isFinite(guard.reactionTime) || guard.reactionTime < 0 ||
       !Number.isFinite(guard.memoryDuration) || guard.memoryDuration < 0 ||
-      !Array.isArray(guard.patrol) || guard.patrol.length === 0 || !guard.patrol.every(isPosition))) {
-    throw new Error('Invalid guard configuration');
+      !Array.isArray(guard.patrol) || guard.patrol.length === 0 || !guard.patrol.every(isPosition)) {
+      throw new Error(`Invalid guard configuration: ${index + 1}`);
+    }
   }
   const { exit, collect, timeLimit } = map.game;
   if (exit !== undefined && (!exit || !exit.label || !isPosition(exit.position) ||
@@ -187,9 +144,10 @@ export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
   const initial = map.presets.find(preset => preset.id === map.initialPreset);
   if (!initial?.position) throw new Error('The initial preset must have a fixed position');
   const requiredPositions: [string, Position3][] = [['player start', initial.position]];
-  if (guard) {
-    requiredPositions.push(['guard start', guard.position]);
-    guard.patrol.forEach((point, index) => requiredPositions.push([`guard patrol ${index + 1}`, point]));
+  for (const [index, guard] of map.guards.entries()) {
+    requiredPositions.push([`guard ${index + 1} start`, guard.position]);
+    guard.patrol.forEach((point, patrolIndex) =>
+      requiredPositions.push([`guard ${index + 1} patrol ${patrolIndex + 1}`, point]));
   }
   if (exit) requiredPositions.push(['exit', exit.position]);
   collect?.positions.forEach((point, index) => requiredPositions.push([`collectible ${index + 1}`, point]));

@@ -1,15 +1,72 @@
 {
   "name": "立体空间实验场",
-  "visual": "spatial-demo-visual.json",
-  "movement": {
-    "radius": 0.28,
-    "height": 1.8,
-    "maxStep": 0.26,
-    "bounds": { "minX": -14, "maxX": 14, "minZ": -10, "maxZ": 15 },
-    "speed": 2.9,
-    "eyeHeight": 1.45
+  "visual": {
+    "background": "#263b32",
+    "colors": {
+      "ground": "#91b28a",
+      "bridge": "#b88f66",
+      "upper": "#e5b866",
+      "hex": "#7d9bb2",
+      "hex-upper": "#b7c9d4",
+      "elevator": "#718dc9",
+      "rail": "#60b5aa",
+      "dock": "#8b9b84",
+      "stairs": "#d4c19b",
+      "support": "#786f5b",
+      "wall": "#98a797",
+      "roof": "#a75e50",
+      "guard": "#b96657",
+      "player": "#75c9e6",
+      "exit": "#e5cb75"
+    },
+    "lighting": {
+      "sky": "#e4f0e2",
+      "ground": "#57644e",
+      "ambientIntensity": 2,
+      "sun": "#ffedc9",
+      "sunIntensity": 1.5,
+      "sunPosition": { "x": -8, "y": 24, "z": 14 }
+    },
+    "grid": { "solid": "ground", "spacing": 2, "offsetY": 0.01, "color": "#547658", "opacity": 0.35 },
+    "stairsStepsPerUnit": 3,
+    "camera": { "verticalSpan": 15, "targetHeight": 0.7, "elevation": 16, "distance": 16, "smooth": 10 },
+    "legend": [
+      { "kind": "ground", "label": "地面", "heightOf": "ground" },
+      { "kind": "bridge", "label": "桥面 A", "heightOf": "bridge" },
+      { "kind": "upper", "label": "上层 B", "heightOf": "upper" },
+      { "kind": "hex", "label": "六角台下层", "heightOf": "hex-platform" },
+      { "kind": "hex-upper", "label": "六角台上层", "heightOf": "hex-upper" },
+      { "kind": "elevator", "label": "电梯" },
+      { "kind": "rail", "label": "轨道平台" },
+      { "kind": "guard", "label": "守卫" },
+      { "kind": "player", "label": "玩家" },
+      { "kind": "exit", "label": "逃生点" }
+    ],
+    "levels": [
+      { "solid": "ground", "label": "地面" },
+      { "solid": "elevator", "label": "电梯" },
+      { "solid": "rail-platform", "label": "轨道平台" },
+      { "solid": "elevator-landing", "label": "电梯顶站" },
+      { "solid": "rail-destination", "label": "轨道右站" },
+      { "solid": "bridge", "label": "桥面 A" },
+      { "solid": "upper", "label": "上层 B" },
+      { "solid": "hex-platform", "label": "六角台下层" },
+      { "solid": "hex-upper", "label": "六角台上层" }
+    ],
+    "platformStatuses": [
+      { "solid": "elevator", "label": "电梯", "stations": ["底站停靠", "顶站停靠"], "directions": ["上行", "下行"] },
+      { "solid": "rail-platform", "label": "轨道", "stations": ["左站停靠", "右站停靠"], "directions": ["向右", "向左"] }
+    ],
+    "fadeAreas": [
+      { "area": "house", "solids": ["house-roof"] }
+    ],
+    "occlusionGroups": [
+      { "label": "平台淡出", "kinds": ["bridge", "upper", "hex", "hex-upper", "elevator", "rail", "dock"] },
+      { "label": "墙 / 房顶淡出", "kinds": ["wall", "roof"] }
+    ]
   },
-  "guard": {
+  "bounds": { "minX": -14, "maxX": 14, "minZ": -10, "maxZ": 15 },
+  "guards": [{
     "position": { "x": 3.5, "y": 3, "z": 2 },
     "eyeHeight": 1.45,
     "speed": 1,
@@ -23,7 +80,7 @@
       { "x": 3.5, "y": 3, "z": 2 },
       { "x": -4.5, "y": 3, "z": 2 }
     ]
-  },
+  }],
   "game": {
     "timeLimit": 120,
     "exit": { "label": "屋内逃生点", "position": { "x": 9.9, "y": 0, "z": -6.2 }, "radius": 0.75 }

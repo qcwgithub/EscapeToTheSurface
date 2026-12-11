@@ -57,10 +57,10 @@
     .menu-actions button { flex: 1; }
     #start { background: #609d78; border-color: #9dcfae; color: #102019; font-weight: bold; }
     #start:hover { background: #7abf94; }
-    #guard-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; padding: 2px 6px; border: 1px solid #ffb79b; border-radius: 4px; background: #512e28dd; color: #ffe1d1; font-size: 13px; white-space: nowrap; }
-    #guard-marker[hidden] { display: none; }
-    #guard-alert { position: absolute; z-index: 2; transform: translate(-50%, -100%); pointer-events: none; color: #fff0a8; font-size: 26px; font-weight: bold; text-shadow: 0 1px 3px #000; }
-    #guard-alert[hidden] { display: none; }
+    .guard-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; padding: 2px 6px; border: 1px solid #ffb79b; border-radius: 4px; background: #512e28dd; color: #ffe1d1; font-size: 13px; white-space: nowrap; }
+    .guard-marker[hidden] { display: none; }
+    .guard-alert { position: absolute; z-index: 2; transform: translate(-50%, -100%); pointer-events: none; color: #fff0a8; font-size: 26px; font-weight: bold; text-shadow: 0 1px 3px #000; }
+    .guard-alert[hidden] { display: none; }
     .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; font-size: 14px; }
     .dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -99,8 +99,6 @@
       <div class="hud-controls">WASD / 方向键 · 移动</div>
     </div>
     <button id="end-game" type="button" hidden>结束游戏</button>
-    <div id="guard-marker" hidden>守卫在镜头遮挡后</div>
-    <div id="guard-alert" hidden>!</div>
     <div id="message">
       <div class="menu-card">
         <h2>选择关卡</h2>

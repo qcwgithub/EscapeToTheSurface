@@ -1,11 +1,16 @@
 export interface Position3 {
+  /** X 轴坐标，单位：米。 */
   x: number;
+  /** Y 轴高度，单位：米。 */
   y: number;
+  /** Three.js 场景的 Z 轴坐标，单位：米。 */
   z: number;
 }
 
 export interface PointXZ {
+  /** X 轴坐标，单位：米。 */
   x: number;
+  /** Three.js 场景的 Z 轴坐标，单位：米。 */
   z: number;
 }
 
@@ -21,10 +26,23 @@ export interface Solid {
 }
 
 export interface MovementSettings {
+  /** 角色碰撞半径，单位：米。 */
   radius: number;
+  /** 角色碰撞高度，单位：米。 */
   height: number;
+  /** 允许跨越的最大高度差，单位：米。 */
   maxStep: number;
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** 地图在 X/Z 平面的移动边界。 */
+  bounds: {
+    /** X 轴移动边界下限，单位：米。 */
+    minX: number;
+    /** X 轴移动边界上限，单位：米。 */
+    maxX: number;
+    /** Z 轴移动边界下限，单位：米。 */
+    minZ: number;
+    /** Z 轴移动边界上限，单位：米。 */
+    maxZ: number;
+  };
 }
 
 const epsilon = 1e-6;

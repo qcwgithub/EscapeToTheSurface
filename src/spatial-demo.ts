@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
+import playerConfig from '../config/player1.json';
+import { createMovementSettings, createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
 import { collectNearbyItems, isAtExit, isCollectionComplete } from './spatial-collect';
-import { guardVisionBoundary, SpatialGuard } from './spatial-guard';
+import { guardVisionBoundary, SpatialGuard, updateGuards } from './spatial-guard';
 import { spatialMaps } from './spatial-map-catalog';
 import { containsFootprint, hasSight, movePlatformWithCharacters, movePlayer } from './spatial-geometry';
 import type { Position3 } from './spatial-geometry';
@@ -34,8 +35,6 @@ const hudNavigation = requireElement<HTMLElement>('#hud-navigation');
 const hudArrow = requireElement<HTMLElement>('#hud-arrow');
 const hudDistance = requireElement<HTMLElement>('#hud-distance');
 const hudHint = requireElement<HTMLElement>('#hud-hint');
-const guardMarker = requireElement<HTMLElement>('#guard-marker');
-const guardAlert = requireElement<HTMLElement>('#guard-alert');
 const mapSelect = requireElement<HTMLSelectElement>('#map-select');
 const startButton = requireElement<HTMLButtonElement>('#start');
 const exploreButton = requireElement<HTMLButtonElement>('#explore');
@@ -54,21 +53,23 @@ const requestedMap = parameters.get('map') ??
   (parameters.get('mode') === 'explore' ? 'spatial-demo-map.json' : null);
 const selectedMap = requestedMap ? spatialMaps.find(item => item.filename === requestedMap) : spatialMaps[0];
 if (!selectedMap) throw new Error(`Unknown map: ${requestedMap ?? '(none available)'}`);
-const { map: spatialMap, visual } = selectedMap;
+const { map: spatialMap } = selectedMap;
+const { visual } = spatialMap;
 const escape = spatialMap.game.exit;
 const collection = spatialMap.game.collect;
 const timed = spatialMap.game.timeLimit !== undefined;
+const movementSettings = createMovementSettings(playerConfig, spatialMap.bounds);
+const solids = createSpatialWorld(spatialMap, playerConfig);
 timerStatus.hidden = !timed;
 hudTimerRow.hidden = !timed;
 hudCollection.hidden = !collection;
 hudExit.hidden = !collection || !escape;
-sightStatus.hidden = !spatialMap.guard;
-guardNote.hidden = !spatialMap.guard;
+sightStatus.hidden = !spatialMap.guards.length;
+guardNote.hidden = !spatialMap.guards.length;
 collectNote.hidden = !collection;
-if (spatialMap.guard && !spatialMap.movingPlatforms.length) {
+if (spatialMap.guards.length && !spatialMap.movingPlatforms.length) {
   guardNote.textContent = '地面色块表示守卫视野；墙后守卫以淡色提示，墙仍会遮挡视线。守卫发现你后会追逐，被抓住则失败。';
 }
-const movementSettings = spatialMap.movement;
 for (const item of spatialMaps) {
   const option = document.createElement('option');
   option.value = item.filename;
@@ -76,7 +77,6 @@ for (const item of spatialMaps) {
   mapSelect.append(option);
 }
 mapSelect.value = selectedMap.filename;
-const solids = createSpatialWorld(spatialMap);
 function requireSolid(id: string): DemoSolid {
   const solid = solids.find(item => item.id === id);
   if (!solid) throw new Error(`Missing solid: ${id}`);
@@ -244,36 +244,45 @@ playerShadow.position.y = 0.012;
 player.add(playerShadow);
 scene.add(player);
 
-const guard = spatialMap.guard ? new THREE.Group() : null;
-let guardBody: THREE.Mesh<THREE.CylinderGeometry, THREE.Material> | undefined;
-let guardOccludedMaterial: THREE.MeshBasicMaterial | undefined;
-let guardVision: THREE.BufferGeometry | undefined;
-let guardVisionVertices: THREE.BufferAttribute | undefined;
-if (guard && spatialMap.guard) {
-  guardBody = new THREE.Mesh(characterGeometry, materialFor('guard'));
-  guardOccludedMaterial = new THREE.MeshBasicMaterial({
+const movingSolids = spatialMap.movingPlatforms.map(motion => requireSolid(motion.solid));
+const guards = spatialMap.guards.map(config => {
+  const ai = new SpatialGuard(solids, movingSolids, movementSettings, config, movementSettings.eyeHeight);
+  const object = new THREE.Group();
+  const body = new THREE.Mesh<THREE.CylinderGeometry, THREE.Material>(characterGeometry, materialFor('guard'));
+  const occludedMaterial = new THREE.MeshBasicMaterial({
     color: requireColor('guard'), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false
   });
-  guardBody.position.y = movementSettings.height / 2;
-  guardBody.castShadow = true;
-  guardBody.renderOrder = 1;
-  guard.add(guardBody);
-  const maximumPoints = Math.ceil(spatialMap.guard.sightAngle / 2) + 2 + 12 +
+  body.position.y = movementSettings.height / 2;
+  body.castShadow = true;
+  body.renderOrder = 1;
+  object.add(body);
+  const maximumPoints = Math.ceil(config.sightAngle / 2) + 2 + 12 +
     solids.reduce((count, solid) => count + ((solid.footprint?.length ?? 4) + (solid.ramp ? 2 : 0)) * 3, 0);
-  guardVision = new THREE.BufferGeometry();
-  guardVisionVertices = new THREE.BufferAttribute(new Float32Array(maximumPoints * 9), 3)
+  const vision = new THREE.BufferGeometry();
+  const visionVertices = new THREE.BufferAttribute(new Float32Array(maximumPoints * 9), 3)
     .setUsage(THREE.DynamicDrawUsage);
-  guardVision.setAttribute('position', guardVisionVertices);
-  guardVision.setDrawRange(0, 0);
-  const visionMesh = new THREE.Mesh(guardVision, new THREE.MeshBasicMaterial({
+  vision.setAttribute('position', visionVertices);
+  vision.setDrawRange(0, 0);
+  const visionMesh = new THREE.Mesh(vision, new THREE.MeshBasicMaterial({
     color: requireColor('guard'), transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false
   }));
   visionMesh.position.y = 0.03;
   visionMesh.frustumCulled = false;
-  guard.add(visionMesh);
-  guard.position.set(spatialMap.guard.position.x, spatialMap.guard.position.y, spatialMap.guard.position.z);
-  scene.add(guard);
-}
+  object.add(visionMesh);
+  object.position.set(config.position.x, config.position.y, config.position.z);
+  scene.add(object);
+  const marker = document.createElement('div');
+  marker.className = 'guard-marker';
+  marker.textContent = '守卫在镜头遮挡后';
+  marker.hidden = true;
+  const alert = document.createElement('div');
+  alert.className = 'guard-alert';
+  alert.textContent = '!';
+  alert.hidden = true;
+  view.append(marker, alert);
+  return { config, ai, object, body, occludedMaterial, vision, visionVertices, marker, alert };
+});
+const guardAIs = guards.map(guard => guard.ai);
 
 let exitMarker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
 if (escape) {
@@ -374,9 +383,6 @@ const movingPlatforms: MovingDemoPlatform[] = spatialMap.movingPlatforms.map(mot
     initialMin: { ...solid.min }, initialMax: { ...solid.max }, initialVisualPosition: visual.mesh.position.clone()
   };
 });
-const guardAI = spatialMap.guard ? new SpatialGuard(solids, movingPlatforms.map(motion => motion.solid),
-  movementSettings, spatialMap.guard, spatialMap.movement.eyeHeight) : null;
-
 function visualConfigPlatformStatus(id: string): (typeof visual.platformStatuses)[number] {
   const labels = visual.platformStatuses.find(item => item.solid === id);
   if (!labels || !labels.label || labels.stations.length !== 2 || labels.directions.length !== 2) {
@@ -410,10 +416,10 @@ function updateMovingPlatforms(dt: number): void {
     const distance = Math.min(motion.speed * dt, remaining);
     const delta: Position3 = { x: 0, y: 0, z: 0 };
     delta[motion.axis] = Math.sign(targetValue - motion.solid.min[motion.axis]) * distance;
-    const characters = guardAI ? [position, guardAI.position] : [position];
+    const characters = [position, ...guardAIs.map(guard => guard.position)];
     const moved = movePlatformWithCharacters(solids, motion.solid, characters, delta, movementSettings);
     position = moved.positions[0];
-    if (guardAI) guardAI.position = moved.positions[1];
+    guardAIs.forEach((guard, index) => { guard.position = moved.positions[index + 1]; });
     motion.visual.mesh.position[motion.axis] += moved.displacement[motion.axis];
     motion.visual.mesh.updateMatrixWorld();
     const actual = Math.abs(moved.displacement[motion.axis]);
@@ -496,50 +502,55 @@ function updateOcclusion(dt: number): void {
     .map(group => group.label).join('、') || '无';
 }
 
-function updateGuard(): void {
-  if (!guard || !guardBody || !guardOccludedMaterial || !guardAI || !spatialMap.guard ||
-      !guardVision || !guardVisionVertices) return;
-  const guardPosition = guardAI.position;
-  guard.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
-  const visible = hasSight(solids, position, guardPosition, spatialMap.movement.eyeHeight, spatialMap.guard.eyeHeight);
-  guardBody.material = visible ? materialFor('guard') : guardOccludedMaterial;
-  guardBody.castShadow = visible;
-  sight.textContent = state === 'playing' && guardAI.canSee(position) ? '守卫看见你' :
-    visible ? '能看见守卫' : '视线被遮挡（淡色提示）';
-  guardMarker.hidden = true;
-  guardAlert.hidden = true;
-  const boundary = guardVisionBoundary(solids, guardPosition, guardAI.facing,
-    spatialMap.guard.sightAngle, spatialMap.guard.sightDistance,
-    spatialMap.guard.eyeHeight, spatialMap.movement.eyeHeight, movementSettings.bounds);
-  let vertex = 0;
-  for (let i = 1; i < boundary.length; i++) {
-    guardVisionVertices.setXYZ(vertex++, 0, 0, 0);
-    guardVisionVertices.setXYZ(vertex++, boundary[i - 1].x - guardPosition.x, 0, boundary[i - 1].z - guardPosition.z);
-    guardVisionVertices.setXYZ(vertex++, boundary[i].x - guardPosition.x, 0, boundary[i].z - guardPosition.z);
-  }
-  guardVisionVertices.needsUpdate = true;
-  guardVision.setDrawRange(0, vertex);
-  if (!visible) return;
-  if (state === 'playing' && ['react', 'chase', 'investigate', 'search'].includes(guardAI.mode)) {
-    guardScreen.set(guardPosition.x, guardPosition.y + 2.1, guardPosition.z).project(camera);
-    if (Math.abs(guardScreen.x) <= 1 && Math.abs(guardScreen.y) <= 1 && Math.abs(guardScreen.z) <= 1) {
-      guardAlert.style.left = `${(guardScreen.x + 1) * view.clientWidth / 2}px`;
-      guardAlert.style.top = `${(1 - guardScreen.y) * view.clientHeight / 2}px`;
-      guardAlert.style.opacity = `${0.35 + guardAI.alertProgress * 0.65}`;
-      guardAlert.hidden = false;
+function updateGuardsVisuals(): void {
+  let anyVisible = false;
+  let anySeeingPlayer = false;
+  for (const { config, ai, object, body, occludedMaterial, vision, visionVertices, marker, alert } of guards) {
+    const guardPosition = ai.position;
+    object.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
+    const visible = hasSight(solids, position, guardPosition, movementSettings.eyeHeight, config.eyeHeight);
+    anyVisible ||= visible;
+    anySeeingPlayer ||= state === 'playing' && ai.canSee(position);
+    body.material = visible ? materialFor('guard') : occludedMaterial;
+    body.castShadow = visible;
+    marker.hidden = true;
+    alert.hidden = true;
+    const boundary = guardVisionBoundary(solids, guardPosition, ai.facing,
+      config.sightAngle, config.sightDistance, config.eyeHeight, movementSettings.eyeHeight, movementSettings.bounds);
+    let vertex = 0;
+    for (let i = 1; i < boundary.length; i++) {
+      visionVertices.setXYZ(vertex++, 0, 0, 0);
+      visionVertices.setXYZ(vertex++, boundary[i - 1].x - guardPosition.x, 0, boundary[i - 1].z - guardPosition.z);
+      visionVertices.setXYZ(vertex++, boundary[i].x - guardPosition.x, 0, boundary[i].z - guardPosition.z);
     }
+    visionVertices.needsUpdate = true;
+    vision.setDrawRange(0, vertex);
+    if (!visible) continue;
+    if (state === 'playing' && ['react', 'chase', 'investigate', 'search'].includes(ai.mode)) {
+      guardScreen.set(guardPosition.x, guardPosition.y + 2.1, guardPosition.z).project(camera);
+      if (Math.abs(guardScreen.x) <= 1 && Math.abs(guardScreen.y) <= 1 && Math.abs(guardScreen.z) <= 1) {
+        alert.style.left = `${(guardScreen.x + 1) * view.clientWidth / 2}px`;
+        alert.style.top = `${(1 - guardScreen.y) * view.clientHeight / 2}px`;
+        alert.style.opacity = `${0.35 + ai.alertProgress * 0.65}`;
+        alert.hidden = false;
+      }
+    }
+    const covered = castTowardCamera(guardPosition.x, guardPosition.y + 0.9, guardPosition.z)
+      .some(hit => {
+        const item = lookup.get(hit.object);
+        return item !== undefined && item.opacity > 0.3;
+      });
+    if (!covered) continue;
+    guardScreen.set(guardPosition.x, guardPosition.y + 0.9, guardPosition.z).project(camera);
+    if (Math.abs(guardScreen.x) > 1 || Math.abs(guardScreen.y) > 1 || Math.abs(guardScreen.z) > 1) continue;
+    marker.style.left = `${(guardScreen.x + 1) * view.clientWidth / 2}px`;
+    marker.style.top = `${(1 - guardScreen.y) * view.clientHeight / 2}px`;
+    marker.hidden = false;
   }
-  const covered = castTowardCamera(guardPosition.x, guardPosition.y + 0.9, guardPosition.z)
-    .some(hit => {
-      const item = lookup.get(hit.object);
-      return item !== undefined && item.opacity > 0.3;
-    });
-  if (!covered) return;
-  guardScreen.set(guardPosition.x, guardPosition.y + 0.9, guardPosition.z).project(camera);
-  if (Math.abs(guardScreen.x) > 1 || Math.abs(guardScreen.y) > 1 || Math.abs(guardScreen.z) > 1) return;
-  guardMarker.style.left = `${(guardScreen.x + 1) * view.clientWidth / 2}px`;
-  guardMarker.style.top = `${(1 - guardScreen.y) * view.clientHeight / 2}px`;
-  guardMarker.hidden = false;
+  if (guards.length) {
+    sight.textContent = anySeeingPlayer ? '守卫看见你' :
+      anyVisible ? '能看见守卫' : '视线被遮挡（淡色提示）';
+  }
 }
 
 function resize(): void {
@@ -582,7 +593,7 @@ function updateObjective(): void {
     objective.textContent = escape.label;
     hudStep.textContent = '撤离任务';
     hudTitle.textContent = `前往${escape.label}`;
-    hudHint.textContent = guardAI ? '避开守卫，在倒计时结束前抵达目标。' : '在倒计时结束前抵达目标。';
+    hudHint.textContent = guards.length ? '避开守卫，在倒计时结束前抵达目标。' : '在倒计时结束前抵达目标。';
   } else {
     throw new Error('Missing game objective');
   }
@@ -598,7 +609,7 @@ function resetWorld(): void {
     motion.wait = motion.dwell;
     motion.status.textContent = motion.stations[0];
   }
-  guardAI?.reset();
+  guardAIs.forEach(guard => guard.reset());
   resetTo(initialPosition);
   collected.clear();
   collectibleMeshes.forEach(mesh => { mesh.visible = true; });
@@ -629,7 +640,7 @@ function startGame(): void {
   gameHud.hidden = false;
   endGameButton.textContent = '结束游戏';
   endGameButton.hidden = false;
-  gameStatus.textContent = guardAI ? '守卫巡逻中' : '收集物品';
+  gameStatus.textContent = guards.length ? '守卫巡逻中' : '收集物品';
 }
 
 function exploreMap(): void {
@@ -653,7 +664,7 @@ function finish(text: string): void {
   gameHud.hidden = true;
   endGameButton.hidden = true;
   controls.hidden = true;
-  guardAlert.hidden = true;
+  guards.forEach(guard => { guard.alert.hidden = true; });
   keys.clear();
   startButton.focus();
 }
@@ -700,10 +711,13 @@ function frame(now: number): void {
     const dz = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
     const length = Math.hypot(dx, dz);
     updateMovingPlatforms(dt);
-    if (length) position = movePlayer(solids, position, dx / length * spatialMap.movement.speed * dt,
-      dz / length * spatialMap.movement.speed * dt, movementSettings);
+    if (length) position = movePlayer(solids, position, dx / length * movementSettings.speed * dt,
+      dz / length * movementSettings.speed * dt, movementSettings);
     if (state === 'playing') {
-      const caught = guardAI?.update(dt, elapsed, position);
+      const caught = updateGuards(guardAIs, dt, elapsed, position);
+      const activeGuard = guardAIs.find(guard => guard.mode === 'chase') ??
+        guardAIs.find(guard => guard.mode === 'react') ??
+        guardAIs.find(guard => guard.mode === 'investigate' || guard.mode === 'search') ?? guardAIs[0];
       if (caught) {
         finish('被守卫抓住了');
       } else if (collection) {
@@ -716,14 +730,14 @@ function frame(now: number): void {
         if (isCollectionComplete(position, collected.size, collection.target, escape, movementSettings.maxStep)) {
           finish(escape ? '成功撤离' : '收集完成，过关');
         } else {
-          gameStatus.textContent = guardAI ? guardAI.status :
+          gameStatus.textContent = activeGuard ? activeGuard.status :
             escape && collected.size >= collection.target ? '前往撤离点' : '收集物品';
         }
       } else if (escape) {
         if (isAtExit(position, escape, movementSettings.maxStep)) {
           finish('成功抵达逃生点');
-        } else if (guardAI) {
-          gameStatus.textContent = guardAI.status;
+        } else if (activeGuard) {
+          gameStatus.textContent = activeGuard.status;
         }
       }
     }
@@ -736,7 +750,7 @@ function frame(now: number): void {
   updateCamera(dt);
   updateExitDirection();
   updateOcclusion(dt);
-  updateGuard();
+  updateGuardsVisuals();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

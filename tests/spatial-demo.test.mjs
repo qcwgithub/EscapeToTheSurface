@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import spatialMap from '../config/spatial-demo-map.json' with { type: 'json' };
-import { createSpatialWorld, isInsideArea } from '../src/spatial-demo-geometry.ts';
+import playerConfig from '../config/player1.json' with { type: 'json' };
+import { createMovementSettings, createSpatialWorld, isInsideArea } from '../src/spatial-demo-geometry.ts';
 import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
 
-const movementSettings = spatialMap.movement;
-const solids = createSpatialWorld(spatialMap);
+const movementSettings = createMovementSettings(playerConfig, spatialMap.bounds);
+const solids = createSpatialWorld(spatialMap, playerConfig);
 const move = (position, dx, dz) => movePlayer(solids, position, dx, dz, movementSettings);
 const sight = (from, to) => hasSight(solids, from, to, 1.45, 1.45);
 
 test('elevator carries a player up, permits walking off, then descends independently', () => {
-  const world = createSpatialWorld(spatialMap);
+  const world = createSpatialWorld(spatialMap, playerConfig);
   const elevator = world.find(s => s.id === 'elevator');
   assert.ok(elevator);
   let player = movePlayer(world, { x: -12.8, y: 0, z: 6.3 }, 1, 0, movementSettings);
@@ -29,7 +30,7 @@ test('elevator carries a player up, permits walking off, then descends independe
 });
 
 test('rail carries the player horizontally and permits boarding and disembarking', () => {
-  const world = createSpatialWorld(spatialMap);
+  const world = createSpatialWorld(spatialMap, playerConfig);
   const rail = world.find(s => s.id === 'rail-platform');
   assert.ok(rail);
   let player = movePlayer(world, { x: -7.5, y: 3, z: 9.1 }, 2, 0, movementSettings);
@@ -284,12 +285,12 @@ test('changing map solids changes both movement and sight', () => {
   assert.ok(wall?.min && wall.max);
   const start = { x: -2, y: 0, z: 4 };
   const end = { x: -2, y: 0, z: 7 };
-  assert.ok(movePlayer(solids, start, 0, 3, map.movement).z < 5.5);
+  assert.ok(movePlayer(solids, start, 0, 3, createMovementSettings(playerConfig, map.bounds)).z < 5.5);
   assert.equal(hasSight(solids, start, end, 1.45, 1.45), false);
   wall.min.x = 20;
   wall.max.x = 24;
-  const changedWorld = createSpatialWorld(map);
-  assert.ok(Math.abs(movePlayer(changedWorld, start, 0, 3, map.movement).z - 7) < 1e-6);
+  const changedWorld = createSpatialWorld(map, playerConfig);
+  assert.ok(Math.abs(movePlayer(changedWorld, start, 0, 3, createMovementSettings(playerConfig, map.bounds)).z - 7) < 1e-6);
   assert.equal(hasSight(changedWorld, start, end, 1.45, 1.45), true);
 });
 
@@ -298,7 +299,7 @@ test('polygon bounds come from the configured footprint', () => {
   const definition = map.solids.find(solid => solid.id === 'hex-platform');
   assert.ok(definition?.footprint);
   for (const point of definition.footprint) point.x += 2;
-  const hex = createSpatialWorld(map).find(solid => solid.id === 'hex-platform');
+  const hex = createSpatialWorld(map, playerConfig).find(solid => solid.id === 'hex-platform');
   assert.ok(hex?.footprint);
   assert.equal(hex.min.x, 6.4);
   assert.equal(hex.max.x, 11.6);
@@ -314,14 +315,14 @@ test('configured slope heights change the continuous walking surface', () => {
   slope.ramp.heightAtMaxX = 2;
   const start = { x: -11, y: 0, z: 0 };
   const original = movePlayer(solids, start, 2, 0, movementSettings);
-  const modified = movePlayer(createSpatialWorld(map), start, 2, 0, map.movement);
+  const modified = movePlayer(createSpatialWorld(map, playerConfig), start, 2, 0, createMovementSettings(playerConfig, map.bounds));
   assert.ok(Math.abs(original.y - 1.5) < 1e-6);
   assert.ok(Math.abs(modified.y - 1) < 1e-6);
 });
 
 test('world instances do not mutate the map or each other', () => {
-  const first = createSpatialWorld(spatialMap);
-  const second = createSpatialWorld(spatialMap);
+  const first = createSpatialWorld(spatialMap, playerConfig);
+  const second = createSpatialWorld(spatialMap, playerConfig);
   const elevator = first.find(solid => solid.id === 'elevator');
   const otherElevator = second.find(solid => solid.id === 'elevator');
   const original = spatialMap.solids.find(solid => solid.id === 'elevator');
@@ -339,11 +340,11 @@ test('world instances do not mutate the map or each other', () => {
 test('invalid configured geometry and moving platforms fail explicitly', () => {
   const duplicate = structuredClone(spatialMap);
   duplicate.solids.push(structuredClone(duplicate.solids[0]));
-  assert.throws(() => createSpatialWorld(duplicate), /Solid ids must be unique/);
+  assert.throws(() => createSpatialWorld(duplicate, playerConfig), /Solid ids must be unique/);
   const invalidPolygon = structuredClone(spatialMap);
   invalidPolygon.solids.find(solid => solid.id === 'hex-platform').footprint[1] = { x: 7, z: 8.4 };
-  assert.throws(() => createSpatialWorld(invalidPolygon), /Polygon must be convex/);
+  assert.throws(() => createSpatialWorld(invalidPolygon, playerConfig), /Polygon must be convex/);
   const invalidMotion = structuredClone(spatialMap);
   invalidMotion.movingPlatforms[0].solid = 'missing';
-  assert.throws(() => createSpatialWorld(invalidMotion), /Invalid moving platform/);
+  assert.throws(() => createSpatialWorld(invalidMotion, playerConfig), /Invalid moving platform/);
 });

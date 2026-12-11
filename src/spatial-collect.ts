@@ -1,5 +1,5 @@
 import type { Position3 } from './spatial-geometry.ts';
-import type { DemoExit } from './spatial-demo-geometry.ts';
+import type { DemoExit } from './map-config';
 
 export function isAtExit(position: Position3, exit: DemoExit, maxHeightDifference: number): boolean {
   return Math.abs(position.y - exit.position.y) < maxHeightDifference &&

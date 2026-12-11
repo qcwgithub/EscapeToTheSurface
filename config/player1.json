@@ -1,4 +1,8 @@
 {
   "texture": "miner.svg",
-  "speed": 2.9
+  "speed": 2.9,
+  "radius": 0.28,
+  "height": 1.8,
+  "maxStep": 0.26,
+  "eyeHeight": 1.45
 }
