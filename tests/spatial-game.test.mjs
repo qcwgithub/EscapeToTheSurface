@@ -210,6 +210,95 @@ test('second level connects its items and exit and the guard can catch the playe
   assert.equal(caught, true);
 });
 
+test('second level guard patrols near the second item without seeing the first', () => {
+  const world = createSpatialWorld(secondLevel, playerConfig);
+  const config = secondLevel.guards[0];
+  const guard = new Guard(world, [], secondLevelSettings, config, secondLevelSettings.eyeHeight);
+  const [first, second] = secondLevel.game.collect.positions;
+  const visited = new Set();
+  let closest = Infinity;
+  let furthest = 0;
+  let seesSecond = false;
+
+  for (let i = 0; i < 240; i++) {
+    guard.update(0.05, 0.05, first);
+    assert.equal(guard.mode, 'patrol');
+    const distance = Math.hypot(guard.position.x - second.x, guard.position.z - second.z);
+    closest = Math.min(closest, distance);
+    furthest = Math.max(furthest, distance);
+    seesSecond ||= guard.canSee(second);
+    config.patrol.forEach((point, index) => {
+      if (Math.hypot(guard.position.x - point.x, guard.position.z - point.z) < 0.1) visited.add(index);
+    });
+  }
+
+  assert.equal(visited.size, config.patrol.length);
+  assert.ok(closest < 1);
+  assert.ok(furthest < 3);
+  assert.equal(seesSecond, true);
+});
+
+test('second level guard makes a direct approach risky but allows a timed approach', () => {
+  const world = createSpatialWorld(secondLevel, playerConfig);
+  const navigation = new SpatialNavigation(world, secondLevelSettings);
+  const start = secondLevel.presets.find(preset => preset.id === secondLevel.initialPreset).position;
+  const { collect } = secondLevel.game;
+  const [first, second] = collect.positions;
+  const paths = [navigation.findPath(start, first), navigation.findPath(first, second)];
+  assert.ok(paths.every(path => path));
+
+  const approach = pause => {
+    const guard = new Guard(world, [], secondLevelSettings, secondLevel.guards[0],
+      secondLevelSettings.eyeHeight);
+    const collected = new Set();
+    let position = start;
+    let leg = 0;
+    let pointIndex = 0;
+    let waited = 0;
+    let detected = false;
+
+    for (let i = 0; i < 300; i++) {
+      const dt = 0.05;
+      if (leg === 1 && waited < pause) {
+        waited += dt;
+      } else if (leg < paths.length) {
+        const path = paths[leg];
+        while (pointIndex < path.length &&
+          Math.hypot(path[pointIndex].x - position.x, path[pointIndex].z - position.z) < 1e-5) pointIndex++;
+        if (pointIndex === path.length) {
+          leg++;
+          pointIndex = 0;
+        } else {
+          const point = path[pointIndex];
+          const dx = point.x - position.x, dz = point.z - position.z;
+          const distance = Math.hypot(dx, dz);
+          const step = Math.min(distance, playerConfig.speed * dt);
+          position = movePlayer(world, position, dx / distance * step, dz / distance * step,
+            secondLevelSettings);
+        }
+      }
+
+      const caught = guard.update(dt, dt, position);
+      detected ||= guard.mode !== 'patrol';
+      if (caught) return { caught, detected, collected };
+      collectNearbyItems(position, collect.positions, collect.radius, secondLevelSettings.maxStep,
+        collected, collect.target);
+      if (collected.has(1)) return { caught, detected, collected };
+    }
+    assert.fail('Player did not reach the second item');
+  };
+
+  const direct = approach(0);
+  assert.equal(direct.collected.has(0), true);
+  assert.equal(direct.caught, true);
+  assert.equal(direct.collected.has(1), false);
+
+  const timed = approach(1);
+  assert.equal(timed.caught, false);
+  assert.equal(timed.detected, false);
+  assert.deepEqual([...timed.collected], [0, 1]);
+});
+
 test('guard detects, descends the stairs and catches a visible player', () => {
   const world = staticWorld();
   const config = { ...spatialMap.guards[0], position: { x: -6.8, y: 3, z: 0 }, reactionTime: 0, speed: 2 };
