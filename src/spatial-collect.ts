@@ -1,9 +1,24 @@
 import type { Position3 } from './spatial-geometry.ts';
 import type { DemoExit } from './map-config';
 
+export function nearestExitPosition(position: Position3, exit: DemoExit): Position3 {
+  const area = exit.approachArea;
+  if (!area) return exit.position;
+  return {
+    x: Math.max(area.minX, Math.min(area.maxX, position.x)),
+    y: exit.position.y,
+    z: Math.max(area.minZ, Math.min(area.maxZ, position.z))
+  };
+}
+
 export function isAtExit(position: Position3, exit: DemoExit, maxHeightDifference: number): boolean {
-  return Math.abs(position.y - exit.position.y) < maxHeightDifference &&
-    Math.hypot(position.x - exit.position.x, position.z - exit.position.z) < exit.radius;
+  if (!(Math.abs(position.y - exit.position.y) < maxHeightDifference)) return false;
+  const area = exit.approachArea;
+  if (area) {
+    return position.x >= area.minX && position.x <= area.maxX &&
+      position.z >= area.minZ && position.z <= area.maxZ;
+  }
+  return Math.hypot(position.x - exit.position.x, position.z - exit.position.z) < exit.radius;
 }
 
 export function isCollectionComplete(

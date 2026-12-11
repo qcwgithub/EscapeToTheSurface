@@ -38,6 +38,7 @@
     #hud-navigation strong { color: #8de8c9; white-space: nowrap; }
     #hud-arrow { display: inline-block; margin-right: 5px; font-size: 18px; }
     #hud-hint { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
+    #hud-tutorial { margin: 0; padding: 6px 8px; border-left: 3px solid #e6c45f; border-radius: 3px; background: #16231de8; color: #fff1bd; font-size: inherit; line-height: inherit; }
     .hud-controls { margin-top: 4px; color: #d7e8d9; font-size: 11px; }
     #end-explore { position: absolute; z-index: 3; top: 14px; right: 14px; }
     #end-explore[hidden] { display: none; }
@@ -104,6 +105,7 @@
       </div>
       <div class="hud-corner hud-bottom-left">
         <p id="hud-hint"></p>
+        <p id="hud-tutorial" role="status" aria-live="polite" aria-atomic="true" hidden></p>
         <div class="hud-controls">WASD / 方向键 · 移动</div>
       </div>
       <div class="hud-corner hud-bottom-right">

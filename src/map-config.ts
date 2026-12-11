@@ -47,13 +47,19 @@ export interface DemoExit {
   label: string;
   /** 撤离点位置，单位：米。 */
   position: Position3;
-  /** 到达撤离点的水平触发半径，单位：米。 */
+  /** 默认的水平触发半径，单位：米；设置 approachArea 时不使用。 */
   radius: number;
+  /** 可选的水平矩形触发范围；position 须在范围内。 */
+  approachArea?: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
 export interface MapVisualConfig {
   /** 场景背景色，使用十六进制颜色。 */
   background: string;
+  /** 可选接应车的地面位置；仅改变外观，不参与碰撞。 */
+  exitVehicle?: { position: Position3 };
+  /** 是否在拾取和首次被守卫发现时显示引导。 */
+  guardTutorial?: boolean;
   /** 按物体类别或角色名称设置颜色。 */
   colors: Record<string, string>;
   /** 场景光照。 */

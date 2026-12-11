@@ -91,9 +91,27 @@ export function createSpatialWorld(map: MapConfig, player: PlayerConfig): DemoSo
     }
   }
   const { exit, collect, timeLimit } = map.game;
+  if (map.visual.guardTutorial !== undefined &&
+      (typeof map.visual.guardTutorial !== 'boolean' ||
+        (map.visual.guardTutorial && (!collect || !map.guards.some(guard => guard.sightAngle < 360))))) {
+    throw new Error('Invalid guard tutorial configuration');
+  }
+  if (map.visual.exitVehicle !== undefined &&
+      (!exit || !map.visual.exitVehicle || !isPosition(map.visual.exitVehicle.position))) {
+    throw new Error('Invalid exit vehicle configuration');
+  }
   if (exit !== undefined && (!exit || !exit.label || !isPosition(exit.position) ||
       !Number.isFinite(exit.radius) || exit.radius <= 0)) {
     throw new Error('Invalid escape objective');
+  }
+  if (exit?.approachArea !== undefined) {
+    const area = exit.approachArea;
+    if (!area || ![area.minX, area.maxX, area.minZ, area.maxZ].every(Number.isFinite) ||
+        area.minX >= area.maxX || area.minZ >= area.maxZ ||
+        exit.position.x < area.minX || exit.position.x > area.maxX ||
+        exit.position.z < area.minZ || exit.position.z > area.maxZ) {
+      throw new Error('Invalid exit approach area');
+    }
   }
   if (timeLimit !== undefined && (!Number.isFinite(timeLimit) || timeLimit <= 0)) {
     throw new Error('Invalid time limit');

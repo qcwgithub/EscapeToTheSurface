@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import playerConfig from '../config/player1.json';
 import { isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
-import { collectNearbyItems, isAtExit, isCollectionComplete } from './spatial-collect';
+import { collectNearbyItems, isAtExit, isCollectionComplete, nearestExitPosition } from './spatial-collect';
 import { guardVisionBoundary, Guard, updateGuards } from './guard';
+import { GuardTutorial } from './guard-tutorial';
+import type { GuardTutorialHint } from './guard-tutorial';
 import { GameMap } from './map';
 import { Player } from './player';
 import { spatialMaps } from './spatial-map-catalog';
@@ -37,6 +39,7 @@ const hudNavigation = requireElement<HTMLElement>('#hud-navigation');
 const hudArrow = requireElement<HTMLElement>('#hud-arrow');
 const hudDistance = requireElement<HTMLElement>('#hud-distance');
 const hudHint = requireElement<HTMLElement>('#hud-hint');
+const hudTutorial = requireElement<HTMLElement>('#hud-tutorial');
 const mapSelect = requireElement<HTMLSelectElement>('#map-select');
 const startButton = requireElement<HTMLButtonElement>('#start');
 const exploreButton = requireElement<HTMLButtonElement>('#explore');
@@ -336,8 +339,60 @@ const guards = spatialMap.guards.map(config => {
 });
 const guardAIs = guards.map(guard => guard.ai);
 
+let exitVehicleLight: THREE.MeshBasicMaterial | undefined;
+if (visual.exitVehicle) {
+  const vehicle = new THREE.Group();
+  const { position } = visual.exitVehicle;
+  vehicle.position.set(position.x, position.y, position.z);
+  vehicle.rotation.y = -0.18;
+  vehicle.scale.setScalar(0.88);
+  const body = new THREE.MeshStandardMaterial({ color: 0x648484, roughness: 1 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0xd9d8bd, roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x344c4c, roughness: 1 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x547078, roughness: 0.8 });
+  exitVehicleLight = new THREE.MeshBasicMaterial({ color: collection ? 0x526962 : 0x91f5cd });
+  function addVehiclePart(
+    geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    vehicle.add(mesh);
+    return mesh;
+  }
+  addVehiclePart(new THREE.BoxGeometry(1.7, 0.85, 3.5), body, 0, 0.78, 0);
+  addVehiclePart(new THREE.BoxGeometry(1.6, 0.68, 2.15), body, 0, 1.49, -0.55);
+  addVehiclePart(new THREE.BoxGeometry(1.68, 0.12, 2.25), roof, 0, 1.88, -0.55);
+  const windshield = addVehiclePart(new THREE.BoxGeometry(1.35, 0.035, 0.95), glass, 0, 1.56, 0.9);
+  windshield.rotation.x = 0.65;
+  addVehiclePart(new THREE.BoxGeometry(1.75, 0.15, 0.12), dark, 0, 0.46, 1.79);
+  addVehiclePart(new THREE.BoxGeometry(0.7, 0.2, 0.04), dark, 0, 0.78, 1.77);
+  addVehiclePart(new THREE.BoxGeometry(0.55, 0.1, 0.16), exitVehicleLight, 0, 2.0, 0.4);
+  addVehiclePart(new THREE.BoxGeometry(0.4, 0.12, 1.1), roof, 1.03, 0.18, 0.1);
+  addVehiclePart(new THREE.BoxGeometry(0.04, 0.85, 1.05), dark, 0.86, 1.04, 0.1);
+  addVehiclePart(new THREE.BoxGeometry(0.05, 0.32, 0.65), glass, 0.89, 1.43, 0.1);
+  for (const x of [-1, 1]) {
+    for (const z of [-1.12, 1.12]) {
+      const wheel = addVehiclePart(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16), dark, x, 0.3, z);
+      wheel.rotation.z = Math.PI / 2;
+    }
+    addVehiclePart(new THREE.BoxGeometry(0.32, 0.22, 0.025), dark, x * 0.62, 0.85, 1.77);
+    addVehiclePart(new THREE.BoxGeometry(0.23, 0.13, 0.04), exitVehicleLight, x * 0.62, 0.85, 1.79);
+  }
+  scene.add(vehicle);
+
+  const parking = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 4.4),
+    new THREE.MeshStandardMaterial({ color: 0x788f77, roughness: 1 })
+  );
+  parking.rotation.x = -Math.PI / 2;
+  parking.position.set(position.x, position.y + 0.005, position.z);
+  parking.receiveShadow = true;
+  scene.add(parking);
+}
+
 let exitMarker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
-if (escape) {
+if (escape && !escape.approachArea) {
   if (collection) {
     const outline = new THREE.Mesh(
       new THREE.RingGeometry(escape.radius * 0.5, escape.radius * 1.1, 32),
@@ -357,6 +412,12 @@ if (escape) {
 }
 
 const collected = new Set<number>();
+const guardTutorial = visual.guardTutorial ? new GuardTutorial() : null;
+let displayedTutorial: GuardTutorialHint | null = null;
+const tutorialMessages: Record<GuardTutorialHint, string> = {
+  patrol: '留意守卫手电的方向，可以利用墙遮挡视线。',
+  discovered: '被发现了！利用墙壁遮挡并尽快离开。'
+};
 const collectibleRadius = 0.42;
 const collectibleHeightScale = 2.2;
 const collectibleGeometry = new THREE.OctahedronGeometry(collectibleRadius);
@@ -672,19 +733,25 @@ function updateObjective(): void {
   if (collection) {
     const readyToLeave = !!escape && collected.size >= collection.target;
     objective.textContent = `收集物品 ${collected.size}/${collection.target}` +
-      (escape ? readyToLeave ? ' · 前往撤离点' : ' · 然后撤离' : '');
+      (escape ? readyToLeave ? ` · 前往${escape.label}` : ' · 然后撤离' : '');
     hudStep.textContent = escape ? readyToLeave ? '步骤 2 / 2' : '步骤 1 / 2' : '拾取任务';
-    hudTitle.textContent = readyToLeave ? '前往撤离点' : '寻找物品';
+    hudTitle.textContent = readyToLeave ? `前往${escape.label}` : '寻找物品';
     hudCount.textContent = `${collected.size} / ${collection.target}`;
     hudProgress.max = collection.target;
     hudProgress.value = collected.size;
-    hudHint.textContent = readyToLeave ? '抵达亮起的圆环完成撤离。' :
-      escape ? '靠近菱形物品自动拾取，集齐后前往圆环撤离点。' : '靠近菱形物品自动拾取。';
-    if (escape && exitMarker) {
-      hudExit.textContent = readyToLeave ? '撤离点已开启' : '撤离点尚未开启';
+    hudHint.textContent = readyToLeave ?
+      visual.exitVehicle ? '靠近接应车即可撤离。' :
+        escape?.approachArea ? '抵达撤离区域即可撤离。' : '抵达亮起的圆环完成撤离。' :
+      escape ? visual.exitVehicle ? '靠近菱形物品自动拾取，集齐后前往接应车撤离。' :
+        escape.approachArea ? '靠近菱形物品自动拾取，集齐后前往撤离区域。' :
+          '靠近菱形物品自动拾取，集齐后前往圆环撤离点。' : '靠近菱形物品自动拾取。';
+    if (escape) {
+      hudExit.textContent = visual.exitVehicle ?
+        readyToLeave ? '接应车已就绪' : '接应车尚未就绪' : readyToLeave ? '撤离点已开启' : '撤离点尚未开启';
       hudExit.classList.toggle('ready', readyToLeave);
       hudNavigation.hidden = !readyToLeave;
-      exitMarker.material.color.set(readyToLeave ? requireColor('exit') : '#9aaba0');
+      exitMarker?.material.color.set(readyToLeave ? requireColor('exit') : '#9aaba0');
+      exitVehicleLight?.color.set(readyToLeave ? '#91f5cd' : '#526962');
     }
   } else if (escape) {
     objective.textContent = escape.label;
@@ -696,8 +763,18 @@ function updateObjective(): void {
   }
 }
 
+function updateTutorial(hint: GuardTutorialHint | null): void {
+  if (hint === displayedTutorial) return;
+  displayedTutorial = hint;
+  hudTutorial.textContent = hint ? tutorialMessages[hint] : '';
+  hudTutorial.hidden = !hint;
+  hudHint.hidden = !!hint;
+}
+
 function resetWorld(): void {
   clearPickupFlights();
+  guardTutorial?.reset();
+  updateTutorial(null);
   gameMap.reset();
   syncMovingPlatformVisuals();
   guardAIs.forEach(guard => guard.reset());
@@ -712,13 +789,14 @@ function resetWorld(): void {
 
 function updateExitDirection(): void {
   if (!escape || !collection || collected.size < collection.target || state !== 'playing') return;
-  exitScreen.set(escape.position.x, escape.position.y, escape.position.z).project(camera);
+  const destination = nearestExitPosition(player.position, escape);
+  exitScreen.set(destination.x, destination.y, destination.z).project(camera);
   playerScreen.set(player.position.x, player.position.y, player.position.z).project(camera);
   const dx = (exitScreen.x - playerScreen.x) * view.clientWidth;
   const dy = (exitScreen.y - playerScreen.y) * view.clientHeight;
   hudArrow.style.transform = `rotate(${Math.atan2(dx, dy)}rad)`;
   hudDistance.textContent = `${Math.hypot(
-    escape.position.x - player.position.x, escape.position.y - player.position.y, escape.position.z - player.position.z
+    destination.x - player.position.x, destination.y - player.position.y, destination.z - player.position.z
   ).toFixed(1)} 米`;
 }
 
@@ -747,6 +825,7 @@ function exploreMap(): void {
 function finish(text: string): void {
   state = 'finished';
   clearPickupFlights();
+  updateTutorial(null);
   mapSelect.disabled = false;
   gameStatus.textContent = text;
   messageText.textContent = text;
@@ -832,6 +911,10 @@ function frame(now: number): void {
         }
       }
     }
+  }
+  if (state === 'playing' && guardTutorial) {
+    const detected = guardAIs.some(guard => guard.mode === 'react' || guard.mode === 'chase');
+    updateTutorial(guardTutorial.update(now, collected.size, detected));
   }
   playerVisual.position.set(player.position.x, player.position.y, player.position.z);
   coordinates.textContent = `X ${player.position.x.toFixed(1)}  Y ${player.position.y.toFixed(2)}  Z ${(-player.position.z).toFixed(1)} 米`;

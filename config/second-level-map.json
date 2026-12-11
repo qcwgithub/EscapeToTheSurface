@@ -2,6 +2,8 @@
   "name": "02 · 守卫巡逻",
   "visual": {
     "background": "#263b32",
+    "exitVehicle": { "position": { "x": -10.25, "y": 0, "z": 4.5 } },
+    "guardTutorial": true,
     "colors": {
       "ground": "#91b28a",
       "wall": "#98a797",
@@ -25,7 +27,7 @@
       { "kind": "player", "label": "玩家" },
       { "kind": "guard", "label": "守卫" },
       { "kind": "collectible", "label": "可拾取物品" },
-      { "kind": "exit", "label": "撤离点（集齐后开启）" },
+      { "kind": "exit", "label": "接应车（集齐后撤离）" },
       { "kind": "wall", "label": "墙" }
     ],
     "levels": [
@@ -57,7 +59,12 @@
   }],
   "game": {
     "timeLimit": 60,
-    "exit": { "label": "撤离点", "position": { "x": -7.5, "y": 0, "z": 5 }, "radius": 0.9 },
+    "exit": {
+      "label": "接应车",
+      "position": { "x": -8.5, "y": 0, "z": 4.5 },
+      "radius": 0.9,
+      "approachArea": { "minX": -9, "maxX": -8.15, "minZ": 2.8, "maxZ": 6.2 }
+    },
     "collect": {
       "target": 3,
       "radius": 0.7,

@@ -5,8 +5,9 @@ import firstLevel from '../config/first-level-map.json' with { type: 'json' };
 import secondLevel from '../config/second-level-map.json' with { type: 'json' };
 import playerConfig from '../config/player1.json' with { type: 'json' };
 import { createMovementSettings, createSpatialWorld } from '../src/spatial-demo-geometry.ts';
-import { collectNearbyItems, isCollectionComplete } from '../src/spatial-collect.ts';
+import { collectNearbyItems, isCollectionComplete, nearestExitPosition } from '../src/spatial-collect.ts';
 import { guardVisionBoundary, Guard, updateGuards } from '../src/guard.ts';
+import { GuardTutorial } from '../src/guard-tutorial.ts';
 import { SpatialNavigation } from '../src/spatial-navigation.ts';
 import { hasSight, movePlatformWithCharacters, movePlayer } from '../src/spatial-geometry.ts';
 
@@ -41,6 +42,53 @@ test('invalid shared player parameters, map bounds and embedded visuals are reje
   map.bounds = firstLevel.bounds;
   map.visual = 'first-level-visual.json';
   assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid map name or visual configuration/);
+});
+
+test('exit vehicle requires a valid visual position and an exit', () => {
+  const map = structuredClone(secondLevel);
+  assert.doesNotThrow(() => createSpatialWorld(map, playerConfig));
+  map.visual.exitVehicle.position.x = Infinity;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid exit vehicle configuration/);
+  map.visual.exitVehicle.position.x = 0;
+  delete map.game.exit;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid exit vehicle configuration/);
+});
+
+test('guard tutorial shows each hint once and resets for a new game', () => {
+  const tutorial = new GuardTutorial();
+  assert.equal(tutorial.update(0, 0, false), null);
+  assert.equal(tutorial.update(100, 1, false), 'patrol');
+  assert.equal(tutorial.update(1000, 2, false), 'patrol');
+  assert.equal(tutorial.update(2000, 2, true), 'discovered');
+  assert.equal(tutorial.update(7999, 2, true), 'discovered');
+  assert.equal(tutorial.update(8000, 2, true), null);
+  assert.equal(tutorial.update(9000, 3, true), null);
+  tutorial.reset();
+  assert.equal(tutorial.update(10000, 1, false), 'patrol');
+});
+
+test('guard discovery takes priority when the first pickup happens during its hint', () => {
+  const tutorial = new GuardTutorial();
+  assert.equal(tutorial.update(0, 1, true), 'discovered');
+  assert.equal(tutorial.update(5999, 1, true), 'discovered');
+  assert.equal(tutorial.update(6000, 1, false), 'patrol');
+  assert.equal(tutorial.update(12000, 1, false), null);
+  tutorial.reset();
+  assert.equal(tutorial.update(0, 0, true), 'discovered');
+  assert.equal(tutorial.update(1000, 1, true), 'discovered');
+  assert.equal(tutorial.update(6000, 1, false), 'patrol');
+});
+
+test('guard tutorial configuration requires a collection and directional guard', () => {
+  const map = structuredClone(secondLevel);
+  map.visual.guardTutorial = 'true';
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guard tutorial configuration/);
+  map.visual.guardTutorial = true;
+  map.guards[0].sightAngle = 360;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guard tutorial configuration/);
+  map.guards[0].sightAngle = 40;
+  delete map.game.collect;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid guard tutorial configuration/);
 });
 
 test('guard arrays validate each guard and its patrol positions', () => {
@@ -167,6 +215,31 @@ test('first level requires the items and then a reachable exit on the same level
   const map = structuredClone(firstLevel);
   map.game.exit.position.y = 100;
   assert.throws(() => createSpatialWorld(map, playerConfig), /Position is not on a walkable surface: exit/);
+});
+
+test('second level evacuation works along the accessible side of the vehicle', () => {
+  const { collect, exit } = secondLevel.game;
+  const tolerance = secondLevelSettings.maxStep;
+  for (const z of [2.8, 4.5, 6.2]) {
+    const besideVehicle = { x: -8.2, y: 0, z };
+    assert.equal(isCollectionComplete(besideVehicle, collect.target - 1, collect.target, exit, tolerance), false);
+    assert.equal(isCollectionComplete(besideVehicle, collect.target, collect.target, exit, tolerance), true);
+  }
+  for (const point of [{ x: -8, y: 0, z: 4.5 }, { x: -8.2, y: 0, z: 2.7 },
+    { x: -8.2, y: 0, z: 6.3 }, { x: -8.2, y: 1, z: 4.5 }]) {
+    assert.equal(isCollectionComplete(point, collect.target, collect.target, exit, tolerance), false);
+  }
+  assert.deepEqual(nearestExitPosition({ x: -7, y: 0, z: 3 }, exit), { x: -8.15, y: 0, z: 3 });
+});
+
+test('exit approach areas must be valid and contain the exit position', () => {
+  const map = structuredClone(secondLevel);
+  map.game.exit.approachArea.maxX = Infinity;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid exit approach area/);
+  map.game.exit.approachArea.maxX = map.game.exit.approachArea.minX;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid exit approach area/);
+  map.game.exit.approachArea.maxX = -8.7;
+  assert.throws(() => createSpatialWorld(map, playerConfig), /Invalid exit approach area/);
 });
 
 test('collection levels accept a positive countdown and can still be untimed', () => {
