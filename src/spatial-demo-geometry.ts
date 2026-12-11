@@ -41,8 +41,10 @@ export interface SpatialDemoMap {
     position: Position3;
     eyeHeight: number;
     speed: number;
+    turnSpeed: number;
     sightDistance: number;
-    alertness: number;
+    sightAngle: number;
+    reactionTime: number;
     memoryDuration: number;
     catchDistance: number;
     patrol: Position3[];
@@ -122,10 +124,11 @@ export function createSpatialWorld(map: SpatialDemoMap): DemoSolid[] {
     throw new Error('Invalid character movement or bounds configuration');
   }
   if (guard !== undefined && (!guard ||
-      ![guard.eyeHeight, guard.speed, guard.sightDistance, guard.catchDistance]
+      ![guard.eyeHeight, guard.speed, guard.turnSpeed, guard.sightDistance, guard.catchDistance]
         .every(value => Number.isFinite(value) && value > 0) ||
-      !isPosition(guard.position) || !Number.isFinite(guard.alertness) ||
-      guard.alertness < 0 || guard.alertness > 10 ||
+      !isPosition(guard.position) || !Number.isFinite(guard.sightAngle) ||
+      guard.sightAngle <= 0 || guard.sightAngle > 360 ||
+      !Number.isFinite(guard.reactionTime) || guard.reactionTime < 0 ||
       !Number.isFinite(guard.memoryDuration) || guard.memoryDuration < 0 ||
       !Array.isArray(guard.patrol) || guard.patrol.length === 0 || !guard.patrol.every(isPosition))) {
     throw new Error('Invalid guard configuration');

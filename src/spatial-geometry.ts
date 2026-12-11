@@ -214,19 +214,19 @@ export function movePlatformWithCharacters(
   return { positions, displacement };
 }
 
-function intersectsSegment(solid: Solid, from: Position3, to: Position3): boolean {
+function segmentEntry(solid: Solid, from: Position3, to: Position3): number | null {
   let near = 0, far = 1;
   for (const axis of ['x', 'y', 'z'] as const) {
     const delta = to[axis] - from[axis];
     if (Math.abs(delta) < epsilon) {
-      if (from[axis] < solid.min[axis] || from[axis] > solid.max[axis]) return false;
+      if (from[axis] < solid.min[axis] || from[axis] > solid.max[axis]) return null;
       continue;
     }
     const a = (solid.min[axis] - from[axis]) / delta;
     const b = (solid.max[axis] - from[axis]) / delta;
     near = Math.max(near, Math.min(a, b));
     far = Math.min(far, Math.max(a, b));
-    if (near > far) return false;
+    if (near > far + epsilon) return null;
   }
   if (solid.footprint) {
     const winding = Math.sign(polygonArea(solid.footprint));
@@ -236,13 +236,13 @@ function intersectsSegment(solid: Solid, from: Position3, to: Position3): boolea
       const side = winding * (dx * (from.z - a.z) - dz * (from.x - a.x));
       const delta = winding * (dx * (to.z - from.z) - dz * (to.x - from.x));
       if (Math.abs(delta) < epsilon) {
-        if (side < 0) return false;
+        if (side < -epsilon) return null;
       } else if (delta > 0) {
         near = Math.max(near, -side / delta);
       } else {
         far = Math.min(far, -side / delta);
       }
-      if (near > far) return false;
+      if (near > far + epsilon) return null;
     }
   }
   if (solid.ramp) {
@@ -250,14 +250,14 @@ function intersectsSegment(solid: Solid, from: Position3, to: Position3): boolea
     const fromPlane = from.y - solid.ramp.heightAtMinX - slope * (from.x - solid.min.x);
     const deltaPlane = to.y - from.y - slope * (to.x - from.x);
     if (Math.abs(deltaPlane) < epsilon) {
-      if (fromPlane > 0) return false;
+      if (fromPlane > 0) return null;
     } else if (deltaPlane > 0) {
       far = Math.min(far, -fromPlane / deltaPlane);
     } else {
       near = Math.max(near, -fromPlane / deltaPlane);
     }
   }
-  return near <= far && far > epsilon && near < 1 - epsilon;
+  return near <= far + epsilon && far > epsilon && near < 1 - epsilon ? Math.max(0, near) : null;
 }
 
 export function hasSight(
@@ -265,5 +265,18 @@ export function hasSight(
 ): boolean {
   const fromEye = { ...from, y: from.y + fromEyeHeight };
   const toEye = { ...to, y: to.y + toEyeHeight };
-  return !solids.some(solid => intersectsSegment(solid, fromEye, toEye));
+  return !solids.some(solid => segmentEntry(solid, fromEye, toEye) !== null);
+}
+
+export function sightFraction(
+  solids: readonly Solid[], from: Position3, to: Position3, fromEyeHeight: number, toEyeHeight: number
+): number {
+  const fromEye = { ...from, y: from.y + fromEyeHeight };
+  const toEye = { ...to, y: to.y + toEyeHeight };
+  let fraction = 1;
+  for (const solid of solids) {
+    const entry = segmentEntry(solid, fromEye, toEye);
+    if (entry !== null) fraction = Math.min(fraction, entry);
+  }
+  return fraction;
 }

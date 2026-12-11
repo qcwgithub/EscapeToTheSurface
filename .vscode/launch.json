@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "启动立体地图",
-      "type": "pwa-msedge",
+      "type": "editor-browser",
       "request": "launch",
       "url": "http://127.0.0.1:5185/main.html",
       "webRoot": "${workspaceFolder}",

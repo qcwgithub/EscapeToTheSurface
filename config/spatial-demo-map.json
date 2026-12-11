@@ -13,8 +13,10 @@
     "position": { "x": 3.5, "y": 3, "z": 2 },
     "eyeHeight": 1.45,
     "speed": 1,
+    "turnSpeed": 180,
     "sightDistance": 7,
-    "alertness": 5,
+    "sightAngle": 360,
+    "reactionTime": 2.7777777777777777,
     "memoryDuration": 12,
     "catchDistance": 0.75,
     "patrol": [

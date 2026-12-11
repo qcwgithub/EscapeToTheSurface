@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSpatialWorld, isInsideArea } from './spatial-demo-geometry';
 import type { DemoSolid } from './spatial-demo-geometry';
 import { collectNearbyItems, isAtExit, isCollectionComplete } from './spatial-collect';
-import { SpatialGuard } from './spatial-guard';
+import { guardVisionBoundary, SpatialGuard } from './spatial-guard';
 import { spatialMaps } from './spatial-map-catalog';
 import { containsFootprint, hasSight, movePlatformWithCharacters, movePlayer } from './spatial-geometry';
 import type { Position3 } from './spatial-geometry';
@@ -39,6 +39,7 @@ const guardAlert = requireElement<HTMLElement>('#guard-alert');
 const mapSelect = requireElement<HTMLSelectElement>('#map-select');
 const startButton = requireElement<HTMLButtonElement>('#start');
 const exploreButton = requireElement<HTMLButtonElement>('#explore');
+const endGameButton = requireElement<HTMLButtonElement>('#end-game');
 const timer = requireElement<HTMLElement>('#timer');
 const timerStatus = requireElement<HTMLElement>('#timer-status');
 const objective = requireElement<HTMLElement>('#objective');
@@ -47,7 +48,7 @@ const guardNote = requireElement<HTMLElement>('#guard-note');
 const collectNote = requireElement<HTMLElement>('#collect-note');
 const gameStatus = requireElement<HTMLElement>('#game-status');
 const message = requireElement<HTMLElement>('#message');
-const messageText = requireElement<HTMLElement>('#message p');
+const messageText = requireElement<HTMLElement>('#menu-message');
 const parameters = new URLSearchParams(location.search);
 const requestedMap = parameters.get('map') ??
   (parameters.get('mode') === 'explore' ? 'spatial-demo-map.json' : null);
@@ -65,7 +66,7 @@ sightStatus.hidden = !spatialMap.guard;
 guardNote.hidden = !spatialMap.guard;
 collectNote.hidden = !collection;
 if (spatialMap.guard && !spatialMap.movingPlatforms.length) {
-  guardNote.textContent = '墙会遮挡双方视线。守卫发现你后会追逐，被抓住则失败。';
+  guardNote.textContent = '地面色块表示守卫视野；墙后守卫以淡色提示，墙仍会遮挡视线。守卫发现你后会追逐，被抓住则失败。';
 }
 const movementSettings = spatialMap.movement;
 for (const item of spatialMaps) {
@@ -244,11 +245,32 @@ player.add(playerShadow);
 scene.add(player);
 
 const guard = spatialMap.guard ? new THREE.Group() : null;
+let guardBody: THREE.Mesh<THREE.CylinderGeometry, THREE.Material> | undefined;
+let guardOccludedMaterial: THREE.MeshBasicMaterial | undefined;
+let guardVision: THREE.BufferGeometry | undefined;
+let guardVisionVertices: THREE.BufferAttribute | undefined;
 if (guard && spatialMap.guard) {
-  const guardBody = new THREE.Mesh(characterGeometry, materialFor('guard'));
+  guardBody = new THREE.Mesh(characterGeometry, materialFor('guard'));
+  guardOccludedMaterial = new THREE.MeshBasicMaterial({
+    color: requireColor('guard'), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false
+  });
   guardBody.position.y = movementSettings.height / 2;
   guardBody.castShadow = true;
+  guardBody.renderOrder = 1;
   guard.add(guardBody);
+  const maximumPoints = Math.ceil(spatialMap.guard.sightAngle / 2) + 2 + 12 +
+    solids.reduce((count, solid) => count + ((solid.footprint?.length ?? 4) + (solid.ramp ? 2 : 0)) * 3, 0);
+  guardVision = new THREE.BufferGeometry();
+  guardVisionVertices = new THREE.BufferAttribute(new Float32Array(maximumPoints * 9), 3)
+    .setUsage(THREE.DynamicDrawUsage);
+  guardVision.setAttribute('position', guardVisionVertices);
+  guardVision.setDrawRange(0, 0);
+  const visionMesh = new THREE.Mesh(guardVision, new THREE.MeshBasicMaterial({
+    color: requireColor('guard'), transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false
+  }));
+  visionMesh.position.y = 0.03;
+  visionMesh.frustumCulled = false;
+  guard.add(visionMesh);
   guard.position.set(spatialMap.guard.position.x, spatialMap.guard.position.y, spatialMap.guard.position.z);
   scene.add(guard);
 }
@@ -475,14 +497,28 @@ function updateOcclusion(dt: number): void {
 }
 
 function updateGuard(): void {
-  if (!guard || !guardAI || !spatialMap.guard) return;
+  if (!guard || !guardBody || !guardOccludedMaterial || !guardAI || !spatialMap.guard ||
+      !guardVision || !guardVisionVertices) return;
   const guardPosition = guardAI.position;
   guard.position.set(guardPosition.x, guardPosition.y, guardPosition.z);
   const visible = hasSight(solids, position, guardPosition, spatialMap.movement.eyeHeight, spatialMap.guard.eyeHeight);
-  guard.visible = visible;
-  sight.textContent = state === 'playing' && guardAI.canSee(position) ? '守卫看见你' : visible ? '能看见守卫' : '被遮挡';
+  guardBody.material = visible ? materialFor('guard') : guardOccludedMaterial;
+  guardBody.castShadow = visible;
+  sight.textContent = state === 'playing' && guardAI.canSee(position) ? '守卫看见你' :
+    visible ? '能看见守卫' : '视线被遮挡（淡色提示）';
   guardMarker.hidden = true;
   guardAlert.hidden = true;
+  const boundary = guardVisionBoundary(solids, guardPosition, guardAI.facing,
+    spatialMap.guard.sightAngle, spatialMap.guard.sightDistance,
+    spatialMap.guard.eyeHeight, spatialMap.movement.eyeHeight, movementSettings.bounds);
+  let vertex = 0;
+  for (let i = 1; i < boundary.length; i++) {
+    guardVisionVertices.setXYZ(vertex++, 0, 0, 0);
+    guardVisionVertices.setXYZ(vertex++, boundary[i - 1].x - guardPosition.x, 0, boundary[i - 1].z - guardPosition.z);
+    guardVisionVertices.setXYZ(vertex++, boundary[i].x - guardPosition.x, 0, boundary[i].z - guardPosition.z);
+  }
+  guardVisionVertices.needsUpdate = true;
+  guardVision.setDrawRange(0, vertex);
   if (!visible) return;
   if (state === 'playing' && ['react', 'chase', 'investigate', 'search'].includes(guardAI.mode)) {
     guardScreen.set(guardPosition.x, guardPosition.y + 2.1, guardPosition.z).project(camera);
@@ -591,7 +627,8 @@ function startGame(): void {
   controls.hidden = true;
   message.hidden = true;
   gameHud.hidden = false;
-  startButton.textContent = '重新开始';
+  endGameButton.textContent = '结束游戏';
+  endGameButton.hidden = false;
   gameStatus.textContent = guardAI ? '守卫巡逻中' : '收集物品';
 }
 
@@ -602,7 +639,8 @@ function exploreMap(): void {
   controls.hidden = false;
   message.hidden = true;
   gameHud.hidden = true;
-  startButton.textContent = '开始';
+  endGameButton.textContent = '结束观察';
+  endGameButton.hidden = false;
   gameStatus.textContent = '自由观察';
 }
 
@@ -610,11 +648,14 @@ function finish(text: string): void {
   state = 'finished';
   mapSelect.disabled = false;
   gameStatus.textContent = text;
-  messageText.textContent = `${text}。按回车或点击“重玩”再试一次。`;
+  messageText.textContent = text;
   message.hidden = false;
-  startButton.textContent = '重玩';
+  gameHud.hidden = true;
+  endGameButton.hidden = true;
+  controls.hidden = true;
   guardAlert.hidden = true;
   keys.clear();
+  startButton.focus();
 }
 
 const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
@@ -636,6 +677,8 @@ window.addEventListener('blur', () => keys.clear());
 window.addEventListener('resize', resize);
 startButton.addEventListener('click', startGame);
 exploreButton.addEventListener('click', exploreMap);
+endGameButton.addEventListener('click', () =>
+  finish(state === 'explore' ? '已结束观察。' : '本次游戏已结束。'));
 mapSelect.addEventListener('change', () => {
   const url = new URL(location.href);
   url.searchParams.set('map', mapSelect.value);

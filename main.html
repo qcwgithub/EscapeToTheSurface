@@ -13,7 +13,6 @@
     p { margin: 8px 0; color: #b7c8bb; line-height: 1.6; }
     .status { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 11px 14px; background: #1d2925; border: 1px solid #405249; border-radius: 9px 9px 0 0; }
     .status strong { color: #f2d89d; font-variant-numeric: tabular-nums; }
-    .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
     select { padding: 8px 10px; border: 1px solid #718a79; border-radius: 6px; background: #16231d; color: white; font: inherit; }
     #view { width: 100%; height: min(65vh, 590px); min-height: 360px; position: relative; overflow: hidden; background: #1b2b26; border: 1px solid #405249; border-top: 0; border-radius: 0 0 9px 9px; }
     #view canvas { width: 100%; height: 100%; display: block; }
@@ -36,16 +35,28 @@
     #hud-arrow { display: inline-block; margin-right: 5px; font-size: 18px; }
     #hud-hint { margin: 10px 0 0; color: #d5e0d3; font-size: 13px; line-height: 1.5; }
     .hud-controls { margin-top: 12px; padding-top: 9px; border-top: 1px solid #496052; color: #a6c0b0; font-size: 11px; }
+    #end-game { position: absolute; z-index: 3; top: 14px; right: 14px; }
+    #end-game[hidden] { display: none; }
     @media (max-width: 600px) {
       #game-hud { top: 8px; left: 8px; width: calc(100% - 16px); padding: 8px 10px; }
+      .hud-header { padding-right: 80px; }
       #hud-title { margin: 4px 0; font-size: 16px; }
       #hud-progress { margin: 4px 0 6px; }
       #hud-navigation { margin-top: 4px; }
       #hud-hint, .hud-controls { display: none; }
+      #end-game { top: 12px; right: 14px; padding: 5px 8px; font-size: 13px; }
     }
-    #message { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c1511aa; text-align: center; pointer-events: none; }
+    #message { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c1511aa; }
     #message[hidden], .controls[hidden] { display: none; }
-    #message p { padding: 18px 26px; border: 1px solid #708878; border-radius: 10px; background: #16231dee; color: white; }
+    .menu-card { width: min(380px, 100%); padding: 22px; border: 1px solid #708878; border-radius: 10px; background: #16231df5; box-shadow: 0 8px 24px #0005; }
+    .menu-card h2 { margin: 0; color: #f7f2db; font-size: 22px; }
+    .menu-card p { margin: 8px 0 14px; }
+    .menu-card label { display: block; margin-bottom: 6px; color: #d7e8d9; font-size: 13px; }
+    .menu-card select { width: 100%; }
+    .menu-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .menu-actions button { flex: 1; }
+    #start { background: #609d78; border-color: #9dcfae; color: #102019; font-weight: bold; }
+    #start:hover { background: #7abf94; }
     #guard-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; padding: 2px 6px; border: 1px solid #ffb79b; border-radius: 4px; background: #512e28dd; color: #ffe1d1; font-size: 13px; white-space: nowrap; }
     #guard-marker[hidden] { display: none; }
     #guard-alert { position: absolute; z-index: 2; transform: translate(-50%, -100%); pointer-events: none; color: #fff0a8; font-size: 26px; font-weight: bold; text-shadow: 0 1px 3px #000; }
@@ -63,13 +74,7 @@
 <body>
 <main>
   <h1>逃出升天 · 立体地图</h1>
-  <p>选择地图，完成对应的关卡目标。</p>
-  <div class="menu">
-    <label for="map-select">地图</label>
-    <select id="map-select" aria-label="选择地图"></select>
-    <button id="start" type="button">开始</button>
-    <button id="explore" type="button">自由观察地图</button>
-  </div>
+  <p>选择关卡，完成任务并撤离。</p>
   <div class="status" id="status">
     <span id="timer-status">剩余 <strong id="timer">加载中</strong></span>
     <span>目标 <strong id="objective" aria-live="polite">加载中</strong></span>
@@ -93,9 +98,21 @@
       <p id="hud-hint"></p>
       <div class="hud-controls">WASD / 方向键 · 移动</div>
     </div>
+    <button id="end-game" type="button" hidden>结束游戏</button>
     <div id="guard-marker" hidden>守卫在镜头遮挡后</div>
     <div id="guard-alert" hidden>!</div>
-    <div id="message"><p>选择地图后按回车或点击“开始”<br>也可以选择“自由观察地图”</p></div>
+    <div id="message">
+      <div class="menu-card">
+        <h2>选择关卡</h2>
+        <p id="menu-message" aria-live="polite">选择关卡后，点击开始游戏。</p>
+        <label for="map-select">关卡</label>
+        <select id="map-select"></select>
+        <div class="menu-actions">
+          <button id="start" type="button">开始游戏</button>
+          <button id="explore" type="button">自由观察地图</button>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="legend" id="legend"></div>
   <p>WASD / 方向键移动。<span id="collect-note">接触物品即可拾取。</span></p>
@@ -103,7 +120,7 @@
     <span>演示定位：</span>
   </div>
   <p class="note">自由观察模式中可使用定位按钮；未实现下落或跳跃。</p>
-  <p class="note" id="guard-note">地板和墙会遮挡双方视线。守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；电梯和轨道台自动往返。</p>
+  <p class="note" id="guard-note">色块示意守卫当前高度附近的视野；视线被挡时守卫以淡色提示，地板和墙仍会遮挡视线。守卫可以沿平地和楼梯追逐，暂不主动乘坐电梯或轨道；电梯和轨道台自动往返。</p>
   <p id="error" role="alert" hidden></p>
 </main>
 <script>
