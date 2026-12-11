@@ -368,6 +368,52 @@ const collectibleMeshes = collection?.positions.map(item => {
   scene.add(mesh);
   return mesh;
 }) ?? [];
+const pickupFlights: { element: HTMLElement; x: number; y: number; started: number }[] = [];
+const pickupScreen = new THREE.Vector3();
+
+function startPickupFlight(mesh: THREE.Mesh, now: number): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  mesh.getWorldPosition(pickupScreen).project(camera);
+  const element = document.createElement('div');
+  element.className = 'pickup-flight';
+  element.setAttribute('aria-hidden', 'true');
+  element.style.setProperty('--pickup-color', requireColor('collectible'));
+  view.append(element);
+  pickupFlights.push({
+    element,
+    x: (pickupScreen.x + 1) * view.clientWidth / 2,
+    y: (1 - pickupScreen.y) * view.clientHeight / 2,
+    started: now
+  });
+}
+
+function clearPickupFlights(): void {
+  for (const flight of pickupFlights) flight.element.remove();
+  pickupFlights.length = 0;
+}
+
+function updatePickupFlights(now: number): void {
+  if (!pickupFlights.length) return;
+  const viewRect = view.getBoundingClientRect();
+  const targetRect = hudProgress.getBoundingClientRect();
+  const targetX = targetRect.left - viewRect.left - view.clientLeft + targetRect.width / 2;
+  const targetY = targetRect.top - viewRect.top - view.clientTop + targetRect.height / 2;
+  for (let i = pickupFlights.length - 1; i >= 0; i--) {
+    const flight = pickupFlights[i];
+    const progress = Math.min(1, Math.max(0, (now - flight.started) / 550));
+    if (progress === 1) {
+      flight.element.remove();
+      pickupFlights.splice(i, 1);
+      continue;
+    }
+    const eased = 1 - (1 - progress) ** 3;
+    const x = flight.x + (targetX - flight.x) * eased;
+    const y = flight.y + (targetY - flight.y) * eased - Math.sin(progress * Math.PI) * 24;
+    const scale = 1 - eased * 0.5;
+    flight.element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
+    flight.element.style.opacity = String(1 - progress * 0.3);
+  }
+}
 
 function platformCenter(platform: DemoSolid): Position3 {
   return {
@@ -651,6 +697,7 @@ function updateObjective(): void {
 }
 
 function resetWorld(): void {
+  clearPickupFlights();
   gameMap.reset();
   syncMovingPlatformVisuals();
   guardAIs.forEach(guard => guard.reset());
@@ -699,6 +746,7 @@ function exploreMap(): void {
 
 function finish(text: string): void {
   state = 'finished';
+  clearPickupFlights();
   mapSelect.disabled = false;
   gameStatus.textContent = text;
   messageText.textContent = text;
@@ -765,7 +813,9 @@ function frame(now: number): void {
         const newItems = collectNearbyItems(player.position, collection.positions, collection.radius,
           movementSettings.maxStep, collected, collection.target);
         for (const index of newItems) {
-          collectibleMeshes[index].visible = false;
+          const mesh = collectibleMeshes[index];
+          startPickupFlight(mesh, now);
+          mesh.visible = false;
         }
         if (newItems.length) updateObjective();
         if (isCollectionComplete(player.position, collected.size, collection.target, escape, movementSettings.maxStep)) {
@@ -789,6 +839,7 @@ function frame(now: number): void {
     Math.abs(player.position.y - item.solid.max.y) < 1e-6 &&
     containsFootprint(item.solid, player.position.x, player.position.z))?.label || '楼梯';
   updateCamera(dt);
+  updatePickupFlights(now);
   updateExitDirection();
   updateOcclusion(dt);
   updateGuardsVisuals();
