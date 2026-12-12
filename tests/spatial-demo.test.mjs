@@ -7,11 +7,62 @@ import { createMovementSettings, createSpatialWorld, isInsideArea } from '../src
 import { containsFootprint, hasSight, movePlatform, movePlayer } from '../src/spatial-geometry.ts';
 import { GameMap } from '../src/map.ts';
 import { Player } from '../src/player.ts';
+import { Joystick, joystickVector } from '../src/joystick.ts';
 
 const movementSettings = createMovementSettings(playerConfig, spatialMap.bounds);
 const solids = createSpatialWorld(spatialMap, playerConfig);
 const move = (position, dx, dz) => movePlayer(solids, position, dx, dz, movementSettings);
 const sight = (from, to) => hasSight(solids, from, to, 1.45, 1.45);
+
+test('joystick has a dead zone and clamps movement to its radius', () => {
+  assert.deepEqual(joystickVector(0, 0, 50), { x: 0, z: 0 });
+  assert.deepEqual(joystickVector(5, 0, 50), { x: 0, z: 0 });
+  const half = joystickVector(25, 0, 50);
+  assert.ok(half.x > 0 && half.x < 1);
+  assert.equal(half.z, 0);
+  assert.deepEqual(joystickVector(100, 0, 50), { x: 1, z: 0 });
+  const diagonal = joystickVector(100, -100, 50);
+  assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.z) - 1) < 1e-10);
+  assert.ok(diagonal.x > 0 && diagonal.z < 0);
+});
+
+test('joystick handles captured drags, secondary touches and cancellation', () => {
+  class Surface extends EventTarget {
+    dataset = {};
+    hidden = false;
+    captured = new Set();
+    getBoundingClientRect() { return { left: 10, top: 20, width: 100, height: 100 }; }
+    setPointerCapture(id) { this.captured.add(id); }
+    hasPointerCapture(id) { return this.captured.has(id); }
+    releasePointerCapture(id) { this.captured.delete(id); }
+  }
+  const surface = new Surface();
+  const knob = { style: {}, getBoundingClientRect: () => ({ width: 40 }) };
+  const joystick = new Joystick(surface, knob);
+  const send = (type, pointerId, x, y, button = 0) => {
+    const event = new Event(type, { cancelable: true });
+    Object.assign(event, { pointerId, clientX: x, clientY: y, button });
+    surface.dispatchEvent(event);
+  };
+  send('pointerdown', 1, 60, 70);
+  assert.equal(surface.dataset.active, 'true');
+  send('pointermove', 1, 160, 70);
+  assert.deepEqual(joystick.direction, { x: 1, z: 0 });
+  send('pointerdown', 2, 60, 0);
+  send('pointerup', 2, 60, 0);
+  assert.deepEqual(joystick.direction, { x: 1, z: 0 });
+  send('pointercancel', 1, 160, 70);
+  assert.deepEqual(joystick.direction, { x: 0, z: 0 });
+  assert.equal(surface.dataset.active, undefined);
+  assert.equal(knob.style.transform, 'translate(-50%, -50%)');
+  send('pointerdown', 3, 60, 70);
+  send('pointermove', 3, 60, 40);
+  assert.deepEqual(joystick.direction, { x: 0, z: -1 });
+  joystick.setEnabled(false);
+  assert.deepEqual(joystick.direction, { x: 0, z: 0 });
+  assert.equal(surface.hidden, true);
+  assert.equal(surface.captured.size, 0);
+});
 
 test('runtime player uses map collision and can reset after moving', () => {
   const map = new GameMap(firstLevel, playerConfig);

@@ -6,6 +6,7 @@ import { collectNearbyItems, isAtExit, isCollectionComplete, nearestExitPosition
 import { guardVisionBoundary, Guard, updateGuards } from './guard';
 import { GuardTutorial } from './guard-tutorial';
 import type { GuardTutorialHint } from './guard-tutorial';
+import { Joystick } from './joystick';
 import { GameMap } from './map';
 import { Player } from './player';
 import { spatialMaps } from './spatial-map-catalog';
@@ -26,6 +27,8 @@ const occlusion = requireElement<HTMLElement>('#occlusion');
 const status = requireElement<HTMLElement>('#status');
 const legend = requireElement<HTMLElement>('#legend');
 const controls = requireElement<HTMLElement>('#controls');
+const debugTools = requireElement<HTMLDetailsElement>('#debug-tools');
+const joystick = new Joystick(requireElement<HTMLElement>('#joystick'), requireElement<HTMLElement>('#joystick-knob'));
 const gameHud = requireElement<HTMLElement>('#game-hud');
 const hudStep = requireElement<HTMLElement>('#hud-step');
 const hudTitle = requireElement<HTMLElement>('#hud-title');
@@ -563,6 +566,7 @@ function resetTo(preset: Position3): void {
   player.reset(preset);
   cameraTarget.set(player.position.x, player.position.y + visual.camera.targetHeight, player.position.z);
   keys.clear();
+  joystick.reset();
 }
 
 for (const preset of spatialMap.presets) {
@@ -803,6 +807,9 @@ function updateExitDirection(): void {
 function startGame(): void {
   resetWorld();
   state = 'playing';
+  joystick.setEnabled(true);
+  debugTools.hidden = parameters.get('debug') !== '1';
+  debugTools.open = false;
   mapSelect.disabled = true;
   controls.hidden = true;
   message.hidden = true;
@@ -814,6 +821,9 @@ function startGame(): void {
 function exploreMap(): void {
   resetWorld();
   state = 'explore';
+  joystick.setEnabled(true);
+  debugTools.hidden = false;
+  debugTools.open = false;
   mapSelect.disabled = false;
   controls.hidden = false;
   message.hidden = true;
@@ -824,6 +834,9 @@ function exploreMap(): void {
 
 function finish(text: string): void {
   state = 'finished';
+  joystick.setEnabled(false);
+  debugTools.hidden = true;
+  debugTools.open = false;
   clearPickupFlights();
   updateTutorial(null);
   mapSelect.disabled = false;
@@ -853,8 +866,19 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-window.addEventListener('blur', () => keys.clear());
-window.addEventListener('resize', resize);
+function clearInput(): void {
+  keys.clear();
+  joystick.reset();
+}
+window.addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearInput();
+});
+window.addEventListener('resize', () => {
+  joystick.reset();
+  resize();
+});
+window.screen.orientation?.addEventListener('change', () => joystick.reset());
 startButton.addEventListener('click', startGame);
 exploreButton.addEventListener('click', exploreMap);
 endExploreButton.addEventListener('click', () => {
@@ -877,10 +901,12 @@ function frame(now: number): void {
     if (timeLeft <= 0) finish('时间到了，未能逃出');
   }
   if (state === 'playing' || state === 'explore') {
-    const dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
-    const dz = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
+    const keyX = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
+    const keyZ = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
+    const direction = keyX || keyZ ? { x: keyX, z: keyZ } : joystick.direction;
+    const strength = Math.min(1, Math.hypot(direction.x, direction.z));
     updateMovingPlatforms(dt);
-    player.move(dx, dz, dt);
+    player.move(direction.x, direction.z, dt * strength);
     if (state === 'playing') {
       const caught = updateGuards(guardAIs, dt, elapsed, player.position);
       const activeGuard = guardAIs.find(guard => guard.mode === 'chase') ??

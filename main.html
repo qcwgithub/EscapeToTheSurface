@@ -2,27 +2,27 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>逃出升天 · 立体地图</title>
   <style>
     :root { color-scheme: dark; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; background: #101716; color: #edf2e8; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 320px; }
-    main { max-width: 1180px; margin: auto; padding: 18px 22px 24px; }
-    h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); }
+    html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+    main { height: 100vh; height: 100dvh; }
+    h1 { margin: 0; font-size: 15px; color: #b7c8bb; font-weight: normal; }
     p { margin: 8px 0; color: #b7c8bb; line-height: 1.6; }
-    .status { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 11px 14px; background: #1d2925; border: 1px solid #405249; border-radius: 9px 9px 0 0; }
+    .status { display: flex; flex-wrap: wrap; gap: 6px 16px; }
     .status strong { color: #f2d89d; font-variant-numeric: tabular-nums; }
     select { padding: 8px 10px; border: 1px solid #718a79; border-radius: 6px; background: #16231d; color: white; font: inherit; }
-    #view { width: 100%; height: min(65vh, 590px); min-height: 360px; position: relative; overflow: hidden; background: #1b2b26; border: 1px solid #405249; border-top: 0; border-radius: 0 0 9px 9px; }
-    #view canvas { width: 100%; height: 100%; display: block; }
+    #view { width: 100%; height: 100%; position: relative; overflow: hidden; background: #1b2b26; }
+    #view canvas { width: 100%; height: 100%; display: block; touch-action: none; }
     #game-hud { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
     #game-hud[hidden], #hud-collection[hidden], #hud-timer-row[hidden], #hud-exit[hidden], #hud-navigation[hidden] { display: none; }
     .hud-corner { position: absolute; max-width: calc(50% - 22px); color: #f1f5e9; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 3px #09110e, 0 0 6px #09110e; }
-    .hud-top-left { top: 14px; left: 14px; }
-    .hud-top-right { top: 60px; right: 14px; text-align: right; }
-    .hud-bottom-left { bottom: 14px; left: 14px; width: 280px; }
-    .hud-bottom-right { bottom: 14px; right: 14px; text-align: right; }
+    .hud-top-left { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
+    .hud-top-right { top: max(60px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); text-align: right; }
+    .hud-bottom-left { bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); width: 280px; }
+    .hud-bottom-right { bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); text-align: right; }
     .hud-objective, .hud-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
     .hud-step { color: #d7e8d9; font-size: 11px; white-space: nowrap; }
     #hud-title { color: #fff8df; font-size: 18px; line-height: 1.3; }
@@ -40,23 +40,37 @@
     #hud-hint { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
     #hud-tutorial { margin: 0; padding: 6px 8px; border-left: 3px solid #e6c45f; border-radius: 3px; background: #16231de8; color: #fff1bd; font-size: inherit; line-height: inherit; }
     .hud-controls { margin-top: 4px; color: #d7e8d9; font-size: 11px; }
-    #end-explore { position: absolute; z-index: 3; top: 14px; right: 14px; }
+    .touch-controls, .rotate-hint { display: none; }
+    #joystick { --size: clamp(88px, 26vh, 124px); display: none; position: absolute; z-index: 3; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: var(--size); height: var(--size); border: 2px solid #e3f1e4a0; border-radius: 50%; background: #162e2799; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #joystick[data-active] { background: #254c3dbb; }
+    #joystick-knob { position: absolute; top: 50%; left: 50%; width: 42%; aspect-ratio: 1; border: 1px solid #f4f8e9; border-radius: 50%; background: #d3ead5b0; transform: translate(-50%, -50%); pointer-events: none; }
+    #end-explore { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
     #end-explore[hidden] { display: none; }
+    @media (any-pointer: coarse) {
+      #joystick:not([hidden]) { display: block; }
+      .hud-bottom-left { bottom: calc(max(16px, env(safe-area-inset-bottom)) + clamp(88px, 26vh, 124px) + 10px); }
+      .keyboard-controls { display: none; }
+      .touch-controls { display: inline; }
+    }
+    @media (any-pointer: fine) and (any-pointer: coarse) {
+      .keyboard-controls { display: inline; }
+      .keyboard-controls::after { content: " /"; }
+    }
+    @media (any-pointer: coarse) and (orientation: portrait) {
+      .rotate-hint { display: block; color: #f2d89d; font-size: 12px; }
+    }
     @media (max-width: 600px) {
       .hud-corner { max-width: calc(50% - 12px); font-size: 11px; }
-      .hud-top-left { top: 8px; left: 8px; }
-      .hud-top-right { top: 46px; right: 8px; }
-      .hud-bottom-left { bottom: 8px; left: 8px; }
-      .hud-bottom-right { bottom: 8px; right: 8px; }
+      .hud-top-right { top: max(46px, env(safe-area-inset-top)); }
       #hud-title { font-size: 15px; }
       .hud-row strong { font-size: 13px; }
-      #end-explore { top: 8px; right: 8px; padding: 5px 8px; font-size: 13px; }
+      #end-explore { padding: 5px 8px; font-size: 13px; }
     }
-    #message { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; padding: 20px; background: #0c1511aa; }
-    #message[hidden], .controls[hidden] { display: none; }
-    .menu-card { width: min(380px, 100%); padding: 22px; border: 1px solid #708878; border-radius: 10px; background: #16231df5; box-shadow: 0 8px 24px #0005; }
+    #message { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #0c1511aa; }
+    #message[hidden], .controls[hidden], #debug-tools[hidden] { display: none; }
+    .menu-card { width: min(380px, 100%); max-height: 100%; overflow: auto; padding: 18px; border: 1px solid #708878; border-radius: 10px; background: #16231df5; box-shadow: 0 8px 24px #0005; touch-action: pan-y; }
     .menu-card h2 { margin: 0; color: #f7f2db; font-size: 22px; }
-    .menu-card p { margin: 8px 0 14px; }
+    .menu-card p { margin: 6px 0 10px; }
     .menu-card label { display: block; margin-bottom: 6px; color: #d7e8d9; font-size: 13px; }
     .menu-card select { width: 100%; }
     .menu-actions { display: flex; gap: 10px; margin-top: 16px; }
@@ -71,26 +85,18 @@
     .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; font-size: 14px; }
     .dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #debug-tools { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: min(500px, calc(100% - 28px)); color: #edf2e8; }
+    #debug-tools summary { width: fit-content; padding: 6px 10px; border: 1px solid #718a79; border-radius: 6px; background: #16231de8; cursor: pointer; }
+    .debug-body { max-height: 60vh; max-height: 60dvh; overflow: auto; padding: 10px; border-radius: 6px; background: #16231df2; font-size: 12px; touch-action: pan-y; }
     button { padding: 8px 12px; border: 1px solid #718a79; border-radius: 6px; background: #31483a; color: white; font: inherit; cursor: pointer; }
     button:hover { background: #48604d; }
     button:focus-visible { outline: 3px solid #f4d293; }
     .note { font-size: 13px; color: #a4b8aa; }
-    #error { color: #ffd399; }
+    #error { position: absolute; z-index: 5; top: 12px; left: 12px; right: 12px; padding: 10px; background: #512e28; color: #ffd399; }
   </style>
 </head>
 <body>
 <main>
-  <h1>逃出升天 · 立体地图</h1>
-  <p>选择关卡，完成任务并撤离。</p>
-  <div class="status" id="status">
-    <span id="timer-status">剩余 <strong id="timer">加载中</strong></span>
-    <span>目标 <strong id="objective" aria-live="polite">加载中</strong></span>
-    <span>游戏状态 <strong id="game-status">准备开始</strong></span>
-    <span>位置 <strong id="coordinates">加载中</strong></span>
-    <span>所在层 <strong id="level">加载中</strong></span>
-    <span id="sight-status">守卫视线 <strong id="sight">加载中</strong></span>
-    <span>镜头遮挡 <strong id="occlusion">加载中</strong></span>
-  </div>
   <div id="view">
     <div id="game-hud" hidden>
       <div class="hud-corner hud-top-left">
@@ -106,18 +112,40 @@
       <div class="hud-corner hud-bottom-left">
         <p id="hud-hint"></p>
         <p id="hud-tutorial" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-        <div class="hud-controls">WASD / 方向键 · 移动</div>
+        <div class="hud-controls"><span class="keyboard-controls">WASD / 方向键 · 移动</span><span class="touch-controls">拖动摇杆 · 移动</span></div>
       </div>
       <div class="hud-corner hud-bottom-right">
         <div id="hud-exit" hidden></div>
         <div id="hud-navigation" hidden><span>撤离方向（直线）</span> <strong><span id="hud-arrow" aria-hidden="true">↑</span><span id="hud-distance"></span></strong></div>
       </div>
     </div>
+    <div id="joystick" aria-hidden="true" hidden><div id="joystick-knob"></div></div>
     <button id="end-explore" type="button" hidden>结束观察</button>
+    <details id="debug-tools" hidden>
+      <summary>观察工具 / 调试信息</summary>
+      <div class="debug-body">
+        <div class="status" id="status">
+          <span id="timer-status">剩余 <strong id="timer">加载中</strong></span>
+          <span>目标 <strong id="objective" aria-live="polite">加载中</strong></span>
+          <span>游戏状态 <strong id="game-status">准备开始</strong></span>
+          <span>位置 <strong id="coordinates">加载中</strong></span>
+          <span>所在层 <strong id="level">加载中</strong></span>
+          <span id="sight-status">守卫视线 <strong id="sight">加载中</strong></span>
+          <span>镜头遮挡 <strong id="occlusion">加载中</strong></span>
+        </div>
+        <div class="controls" id="controls" hidden><span>演示定位：</span></div>
+        <div class="legend" id="legend"></div>
+        <p>WASD / 方向键移动。<span id="collect-note">接触物品即可拾取。</span></p>
+        <p class="note">自由观察模式中可使用定位按钮；未实现下落或跳跃。</p>
+        <p class="note" id="guard-note">地面光束或色块示意守卫视野，实际发现按三维视线判定；视线被挡时守卫以淡色提示，地板和墙仍会遮挡视线。</p>
+      </div>
+    </details>
     <div id="message">
       <div class="menu-card">
+        <h1>逃出升天</h1>
         <h2>选择关卡</h2>
         <p id="menu-message" aria-live="polite">选择关卡后，点击开始游戏。</p>
+        <p class="rotate-hint">横屏体验更佳。</p>
         <label for="map-select">关卡</label>
         <select id="map-select"></select>
         <div class="menu-actions">
@@ -126,15 +154,8 @@
         </div>
       </div>
     </div>
+    <p id="error" role="alert" hidden></p>
   </div>
-  <div class="legend" id="legend"></div>
-  <p>WASD / 方向键移动。<span id="collect-note">接触物品即可拾取。</span></p>
-  <div class="controls" id="controls" hidden>
-    <span>演示定位：</span>
-  </div>
-  <p class="note">自由观察模式中可使用定位按钮；未实现下落或跳跃。</p>
-  <p class="note" id="guard-note">地面光束或色块示意守卫视野，实际发现按三维视线判定；视线被挡时守卫以淡色提示，地板和墙仍会遮挡视线。</p>
-  <p id="error" role="alert" hidden></p>
 </main>
 <script>
   window.addEventListener('error', event => {
