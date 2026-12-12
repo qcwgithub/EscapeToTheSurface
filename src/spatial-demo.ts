@@ -61,7 +61,7 @@ const requestedMap = parameters.get('map') ??
   (parameters.get('mode') === 'explore' ? 'spatial-demo-map.json' : null);
 const selectedMap = requestedMap ? spatialMaps.find(item => item.filename === requestedMap) : spatialMaps[0];
 if (!selectedMap) throw new Error(`Unknown map: ${requestedMap ?? '(none available)'}`);
-const { map: spatialMap } = selectedMap;
+const { map: spatialMap, filename: selectedMapFilename } = selectedMap;
 const { visual } = spatialMap;
 const escape = spatialMap.game.exit;
 const collection = spatialMap.game.collect;
@@ -217,6 +217,13 @@ const visualSolids: VisualSolid[] = solids.map(solid => {
 
 const gridPoints: number[] = [];
 const gridSurface = requireSolid(visual.grid.solid);
+const backgroundGroundMaterial = materialFor(gridSurface.kind).clone();
+backgroundGroundMaterial.color.multiplyScalar(0.55);
+const backgroundGround = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), backgroundGroundMaterial);
+backgroundGround.rotation.x = -Math.PI / 2;
+backgroundGround.position.y = gridSurface.min.y - 0.01;
+backgroundGround.receiveShadow = true;
+scene.add(backgroundGround);
 const gridY = gridSurface.max.y + visual.grid.offsetY;
 for (let x = gridSurface.min.x; x <= gridSurface.max.x; x += visual.grid.spacing) {
   gridPoints.push(x, gridY, gridSurface.min.z, x, gridY, gridSurface.max.z);
@@ -717,6 +724,7 @@ function updateGuardsVisuals(): void {
 
 function resize(): void {
   const width = view.clientWidth, height = view.clientHeight;
+  if (!width || !height) return;
   renderer.setSize(width, height, false);
   const vertical = visual.camera.verticalSpan;
   const horizontal = vertical * width / height;
@@ -804,7 +812,17 @@ function updateExitDirection(): void {
   ).toFixed(1)} 米`;
 }
 
+function loadSelectedMap(mode: 'play' | 'explore'): boolean {
+  if (mapSelect.value === selectedMapFilename) return false;
+  const url = new URL(location.href);
+  url.searchParams.set('map', mapSelect.value);
+  url.searchParams.set('mode', mode);
+  location.assign(url);
+  return true;
+}
+
 function startGame(): void {
+  if (loadSelectedMap('play')) return;
   resetWorld();
   state = 'playing';
   joystick.setEnabled(true);
@@ -819,6 +837,7 @@ function startGame(): void {
 }
 
 function exploreMap(): void {
+  if (loadSelectedMap('explore')) return;
   resetWorld();
   state = 'explore';
   joystick.setEnabled(true);
@@ -878,19 +897,18 @@ window.addEventListener('resize', () => {
   joystick.reset();
   resize();
 });
+if ('ResizeObserver' in window) {
+  new ResizeObserver(() => {
+    joystick.reset();
+    resize();
+  }).observe(view);
+}
 window.screen.orientation?.addEventListener('change', () => joystick.reset());
 startButton.addEventListener('click', startGame);
 exploreButton.addEventListener('click', exploreMap);
 endExploreButton.addEventListener('click', () => {
   if (state === 'explore') finish('已结束观察。');
 });
-mapSelect.addEventListener('change', () => {
-  const url = new URL(location.href);
-  url.searchParams.set('map', mapSelect.value);
-  url.searchParams.delete('mode');
-  location.assign(url);
-});
-
 function frame(now: number): void {
   const elapsed = lastFrame ? Math.max(0, (now - lastFrame) / 1000) : 0;
   const dt = Math.min(elapsed, 0.05);
@@ -960,4 +978,10 @@ resize();
 updateTimer();
 updateObjective();
 if (parameters.get('mode') === 'explore') exploreMap();
+if (parameters.get('mode') === 'play') {
+  const url = new URL(location.href);
+  url.searchParams.delete('mode');
+  history.replaceState(history.state, '', url);
+  startGame();
+}
 requestAnimationFrame(frame);
